@@ -3,13 +3,13 @@
   "files": {
     "AGENTS.md": "a056c59236458d313ece2c2ab753b8fa311555eb7c51c7a58c49ffe3c1a60115",
     "CLAUDE.md": "336cc4fbf19beaada7ccf9986414fa91851a8d7a07dfb3ccbe800a69eed0ab49",
-    "docs/checks/hook-activation.md": "f188f69c2ea386df572ffdc5a45b222ec95460e58e540e902c09d028fb65d6b1",
+    "docs/checks/hook-activation.md": "2b994530de02834b852cc0d6069559b1e646a930a34bc2b598b6915c295342fa",
     "docs/process.md": "be46447b84edb6ad80d0bfc90e91a3f7b6c37284415122208be9d0ea2187704d",
     "docs/task-template.md": "aee078da298e980fa2d9bafdee6858f4638121f0116be0099dec786e3cc23b65",
-    "docs/team/orchestrator.md": "f642788d7e085999666c9ba2cc52f4cb51c785f08b3ed3a9d781444182db0e58",
+    "docs/team/orchestrator.md": "5fa6257c16fc29bc3abef7817c1fb24e8eca66b3bf7d69f59808f919e6772519",
     "docs/team/planner.md": "2984420ccecd7c40dcdd4599b56983744dc79e98c3c7dde8e39fc4f6951bd8f5",
-    "docs/team/pm.md": "f8bdd9745fe8060cf4537717cf6b3f0d43dab714618d4118ded9dec8cc10877b",
-    "docs/team/qa-engineer.md": "3fbc0d35690d7e62b827c22a10e76ed0fddfedb6b3ea2b16110fed9c60d572e9",
+    "docs/team/pm.md": "ee4df73400e34c9751215596d7a01572115c756846d91bbde8b5c06ffbf973a2",
+    "docs/team/qa-engineer.md": "613b70a98b82e92ab7c94ebf7bda97f47880dcadaee36ca216d2adb9a790d0e0",
     "docs/team/software-engineer.md": "989a6d0b9ee5cb7f434460035cc36790dd384d05a579bf3d220e58561b784a58",
     "scripts/qa-codex": "1d5fdd00fa6986bfc092fa6633118e95b9ae6944e2dc0c0319ad38a78877e26f"
   }
