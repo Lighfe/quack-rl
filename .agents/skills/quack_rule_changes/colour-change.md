@@ -1,6 +1,6 @@
 # Recipe: adding or changing a colour
 
-Use it when a chip colour is added, or when what a colour does or costs is changed: the chip, its effect, its price. The parts are named as in the [project map](project-map.md); this recipe names no location. A colour change is a rule change, so the general advice in [SKILL.md](SKILL.md) holds, and a colour that needs a new ruleset field or phase also follows the [new ruleset version recipe](new-ruleset-version.md).
+Use it when a chip colour is added, or when what a colour does or costs is changed: the chip, its effect, its price. The parts are named as in the [project map](project-map.md), which holds their locations; this recipe names a file only where a step or its check needs it. A colour change is a rule change, so the general advice in [SKILL.md](SKILL.md) holds, and a colour that needs a new ruleset field or phase also follows the [new ruleset version recipe](new-ruleset-version.md).
 
 Read each step as "if my change touches this". Skip a step on purpose, never by forgetting.
 
@@ -86,7 +86,7 @@ Run the narrow tests after each step, and the full test command at the end. Thes
 - Hand and pick step (case C): `tests/test_brew.py`, `test_pick_plays_the_highest_advance`, `test_random_bot_answers_all_three_kinds_at_the_pick_step`, and for the view of the other seat `test_opponent_view_has_no_hidden_values` and `test_opponent_view_does_not_change_with_the_hand` in `tests/test_rl_layout10.py`.
 - CLI: `tests/test_cli_v2_3.py` and `tests/test_cli_play.py` (labels and styles of a colour, a scripted full game with a hidden-hand check); `test_keys_map_to_legal_actions`, `test_own_hand_is_shown_and_the_other_hand_is_not`.
 - RL: `tests/test_rl_layout10.py`, `tests/test_golden_v2_3.py` (the stored layout 10 sample) and `tests/test_rl_encode.py` (names, order, bounds, the other player's hand not in the view, the mask equals the legal actions in every step).
-- Defaults: the tests in `test_rules_defaults` check that every default is the default version (`v2.3`).
+- Defaults: the tests in `test_rules_defaults` check that every default is the default version (`v2.3`). v2.3 is the only ruleset; any other name is an error, and `archive/` is neither loaded nor checked (see `archive/README.md`).
 
 Edge cases to try for any new colour:
 

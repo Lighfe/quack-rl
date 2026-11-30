@@ -1,6 +1,6 @@
 # Recipe: changing the shop
 
-Use it when a shop item is removed, a shop item is added, or a price changes. The parts are named as in the [project map](project-map.md); this recipe names no location. A shop change is a rule change, so the general advice in [SKILL.md](SKILL.md) holds. Never edit a ruleset version that has recorded games: the change is a new ruleset file, as in the [new ruleset version recipe](new-ruleset-version.md). A new chip colour also follows the [colour recipe](colour-change.md).
+Use it when a shop item is removed, a shop item is added, or a price changes. The parts are named as in the [project map](project-map.md), which holds their locations; this recipe names a file only where a step or its check needs it. A shop change is a rule change, so the general advice in [SKILL.md](SKILL.md) holds. Never edit a ruleset version that has recorded games: the change is a new ruleset file, as in the [new ruleset version recipe](new-ruleset-version.md). A new chip colour also follows the [colour recipe](colour-change.md).
 
 Read each step as "if my change touches this". Skip a step on purpose, never by forgetting.
 
@@ -71,7 +71,7 @@ Work through these steps in order. Each step needs the one before it.
 
 ### 8. The tests that loop over versions
 
-- Think about: add the new version to every test that loops over versions. No default points at the new version unless an issue makes it the default (the default is `v2.3`). The notebooks are archived and not checked.
+- Think about: add the new version to every test that loops over versions. No default points at the new version unless an issue makes it the default (the default is `v2.3`). v2.3 is the only ruleset; any other name is an error, and `archive/` is neither loaded nor checked (see `archive/README.md`).
 - Goes wrong: a loop is not extended, so the new shop is never run through a generic test; a default points at the new version by accident.
 - Check: the full test command.
 
