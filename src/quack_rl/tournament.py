@@ -497,10 +497,60 @@ def sample_rows(config: TournamentConfig, total: int) -> list[int]:
     return sorted(random.Random(config.seed).sample(range(total), k))
 
 
-def verify_sample(config: TournamentConfig, rows: Sequence[dict[str, Any]]) -> list[str]:
-    """Rebuild a random sample of games from the seed. Returns one problem text per bad game."""
+def _read_sample_seats(
+    path: Path, seeds: Sequence[int]
+) -> tuple[dict[int, list[dict[str, Any]]], str | None]:
+    """The seats.parquet rows of the given game seeds, by seed, read with pyarrow (imported here
+    only). Only these seeds are read, not the whole file. Returns an error text instead of
+    raising when the file cannot be read."""
+    import pyarrow.parquet as pq
+
+    by_seed: dict[int, list[dict[str, Any]]] = {seed: [] for seed in seeds}
+    if not seeds:
+        return by_seed, None
+    try:
+        table = pq.read_table(path, filters=[("seed", "in", list(seeds))])
+    except Exception as e:  # a missing or broken file is a problem of every sampled game
+        return by_seed, f"{SEATS_FILE} could not be read ({type(e).__name__}: {e})"
+    for seat_row in table.to_pylist():
+        by_seed.setdefault(seat_row.get("seed"), []).append(seat_row)
+    return by_seed, None
+
+
+def _seat_problem(
+    stored: Sequence[dict[str, Any]], expected: Sequence[dict[str, Any]]
+) -> str | None:
+    """Compare the stored seats.parquet rows of one game with the rows of its rebuild."""
+    seats = sorted(str(r.get("seat")) for r in stored)
+    if seats != ["p1", "p2"]:
+        return (
+            f"{SEATS_FILE} has {len(stored)} rows for this game with seats {seats}, "
+            "expected one p1 row and one p2 row"
+        )
+    by_seat = {r["seat"]: r for r in stored}
+    bad = [e["seat"] for e in expected if by_seat[e["seat"]] != e]
+    if bad:
+        return f"the {SEATS_FILE} row of seat {', '.join(bad)} differs from the rebuilt game"
+    return None
+
+
+def verify_sample(
+    config: TournamentConfig, rows: Sequence[dict[str, Any]], seats_path: Path | None = None
+) -> list[str]:
+    """Rebuild a random sample of games from the seed. Returns one problem text per bad game.
+
+    With `seats_path`, the seats.parquet rows of each sampled game (p1 and p2) are also compared
+    with the seat rows of the rebuilt game.
+    """
     problems: list[str] = []
-    for index in sample_rows(config, len(rows)):
+    sample = sample_rows(config, len(rows))
+    seats_by_seed: dict[int, list[dict[str, Any]]] = {}
+    seats_error: str | None = None
+    if seats_path is not None:
+        seats_by_seed, seats_error = _read_sample_seats(
+            seats_path, sorted({rows[i]["seed"] for i in sample})
+        )
+    for index in sample:
         row = rows[index]
         where = f"game {row['game']} (seed {row['seed']}) of pairing {row['pairing']!r}"
         if row["sweep_value"]:
@@ -522,10 +572,24 @@ def verify_sample(config: TournamentConfig, rows: Sequence[dict[str, Any]]) -> l
                 )
             (game,) = read_games(path)
         task = _Task(0, row["pairing"], _spec_of(row["p1"]), _spec_of(row["p2"]), value)
-        if _row(task, row["game"], row["seed"], final, explosions, stats, rs) != row:
-            problems.append(f"{where}: the stored result differs from the rebuilt game")
-            continue
-        found = verify_game(game) or verify_seed(game)
+        rebuilt = _row(task, row["game"], row["seed"], final, explosions, stats, rs)
+        found: list[str] = []
+        if rebuilt != row:
+            found.append("the stored result differs from the rebuilt game")
+        else:
+            found.extend(verify_game(game) or verify_seed(game))
+        if seats_path is not None:
+            if seats_error is not None:
+                found.append(seats_error)
+            else:
+                try:
+                    expected = seat_rows(rebuilt, final, stats, rs)
+                except SeatsError as e:
+                    found.append(f"{SEATS_FILE} rows cannot be rebuilt: {e}")
+                else:
+                    seat_problem = _seat_problem(seats_by_seed.get(row["seed"], []), expected)
+                    if seat_problem:
+                        found.append(seat_problem)
         if found:
             problems.append(f"{where}: {'; '.join(found)}")
     return problems

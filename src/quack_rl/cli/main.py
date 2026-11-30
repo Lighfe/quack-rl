@@ -30,6 +30,7 @@ from quack_rl.runner import play_game
 from quack_rl.simgame import play_sim_game
 from quack_rl.tournament import (
     DEFAULT_SAMPLE_SIZE,
+    SEATS_FILE,
     TournamentConfig,
     TournamentError,
     field_specs,
@@ -237,7 +238,7 @@ def tournament(
     except TournamentError as e:
         _fail(str(e), code=2)
     typer.echo(f"{len(rows)} games written to {run_dir}")
-    problems = verify_sample(config, rows)
+    problems = verify_sample(config, rows, run_dir / SEATS_FILE)
     if problems:
         for problem in problems:
             typer.echo(f"MISMATCH {problem}", err=True)

@@ -912,3 +912,112 @@ def test_verify_sample_catches_a_swapped_row_with_wrong_seats():
     rows[1] = dict(rows[1], p1=rows[1]["p2"], p2=rows[1]["p1"])  # undo the swap of game 1
     problems = verify_sample(config, rows)
     assert len(problems) == 1 and "game 1" in problems[0]
+
+
+# --- verify step checks seats.parquet (issue #49) ---------------------------------------------
+
+
+def _tamper_seats(monkeypatch, change):
+    """Monkeypatch write_run so that `change(list of seat dicts)` edits seats.parquet on disk."""
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    real = cli_main.write_run
+
+    def tampered(config, out):
+        run_dir, rows = real(config, out)
+        path = run_dir / "seats.parquet"
+        table = pq.read_table(path)
+        seat_dicts = table.to_pylist()
+        change(seat_dicts)
+        pq.write_table(pa.Table.from_pylist(seat_dicts, schema=table.schema), path)
+        return run_dir, rows
+
+    monkeypatch.setattr(cli_main, "write_run", tampered)
+
+
+def test_changed_seat_value_exits_non_zero_and_names_the_game(tmp_path, monkeypatch):
+    def change(seat_dicts):
+        seat_dicts[0]["money_r1"] += 1  # game 0 (seed 5), seat p1
+
+    _tamper_seats(monkeypatch, change)
+    result = tour(tmp_path, "--sample-size", "100")
+    assert result.exit_code == 1, result.output
+    assert "MISMATCH game 0 (seed 5) of pairing" in result.output
+    assert "seats.parquet" in result.output
+    assert "1 sampled games do not match" in result.output
+    assert TRACEBACK not in result.output
+
+
+def test_removed_seat_rows_of_one_game_fail_and_name_that_game(tmp_path, monkeypatch):
+    def change(seat_dicts):
+        seat_dicts[:] = [s for s in seat_dicts if s["seed"] != 6]
+
+    _tamper_seats(monkeypatch, change)
+    result = tour(tmp_path, "--sample-size", "100")
+    assert result.exit_code == 1, result.output
+    assert "MISMATCH game 1 (seed 6) of pairing" in result.output
+    assert "seats.parquet" in result.output
+    assert "1 sampled games do not match" in result.output
+    assert TRACEBACK not in result.output
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda s: s.pop(1),  # one row left for game 0
+        lambda s: s.insert(2, dict(s[1])),  # three rows for game 0
+        lambda s: s[1].update(seat="p1"),  # two p1 rows, no p2 row for game 0
+    ],
+    ids=["one-row", "three-rows", "no-p2-row"],
+)
+def test_wrong_seat_row_count_or_seats_is_reported(tmp_path, monkeypatch, change):
+    _tamper_seats(monkeypatch, change)
+    result = tour(tmp_path, "--sample-size", "100")
+    assert result.exit_code == 1, result.output
+    assert "MISMATCH game 0 (seed 5) of pairing" in result.output
+    assert "seats.parquet" in result.output
+    assert TRACEBACK not in result.output
+
+
+def test_seat_mismatch_at_a_sweep_value_names_the_sweep_value(tmp_path, monkeypatch):
+    def change(seat_dicts):
+        last = seat_dicts[-1]
+        last["rubies"] += 1
+
+    _tamper_seats(monkeypatch, change)
+    result = tour(tmp_path, "--sweep", "draw_limit=20,40", "--sample-size", "100")
+    assert result.exit_code == 1, result.output
+    assert "at sweep value 40" in result.output
+    assert "seats.parquet" in result.output
+    assert TRACEBACK not in result.output
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        ("--vs", "bot:random", "--swap-seats"),
+        ("--sweep", "draw_limit=20,40"),
+    ],
+    ids=["vs-swap-seats", "sweep"],
+)
+def test_clean_runs_pass_the_seat_check(tmp_path, extra):
+    result = tour(tmp_path, *extra, "--sample-size", "100", bots=TWO_BOTS, games="4")
+    assert result.exit_code == 0, result.output
+    assert "sampled games rebuilt from the seed: ok" in result.output
+
+
+def test_verify_sample_unit_reads_seats_parquet(tmp_path):
+    import pyarrow.parquet as pq
+
+    from quack_rl.tournament import write_run
+
+    config = TournamentConfig(bots=("bot:random", "bot:topchip-draw30-pts3"), games=2, seed=1)
+    run_dir, rows = write_run(config, tmp_path)
+    seats = run_dir / "seats.parquet"
+    assert verify_sample(config, rows, seats) == []
+    table = pq.read_table(seats)
+    pq.write_table(table.slice(0, 2), seats)  # game 1 (seed 2) has no rows left
+    problems = verify_sample(config, rows, seats)
+    assert len(problems) == 1 and problems[0].startswith("game 1 (seed 2) of pairing")
+    assert "seats.parquet" in problems[0]
