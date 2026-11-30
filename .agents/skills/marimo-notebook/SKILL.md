@@ -1,6 +1,6 @@
 ---
 name: marimo-notebook
-description: Write a marimo notebook in a Python file in the right format.
+description: "Load when writing or editing a marimo notebook (a Python file in marimo format, such as notebooks/rl_monitor.py). Not for plain Python scripts."
 ---
 
 # Notes for marimo Notebooks
@@ -243,7 +243,7 @@ uvx marimo check <notebook.py>
 
 Make sure these are checked before handing a notebook back to the user. 
 
-**Important**: do not over-use variables with an underscore prefix. Apply it to one or two variables at most. Consider creating a new variable instead of prefixing entire cells in marimo. 
+**Important**: do not over-use variables with an underscore prefix. Apply it to one or two variables at most. Consider creating a new variable instead of prefixing entire cells in marimo. Reason: in marimo, a name that starts with an underscore is local to its cell. Other cells cannot read it and marimo does not track it between cells, so many prefixed names hide the notebook state from other cells and from reactive re-runs; a new, plainly named variable stays visible.
 
 ## api docs
 
