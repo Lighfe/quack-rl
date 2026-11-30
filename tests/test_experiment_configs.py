@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from quack_rl.rl.experiment import config_diff, load_config
+from quack_rl.rl.ppo_run import _resume_problems
 
 EXPERIMENTS = Path(__file__).resolve().parent.parent / "experiments"
 
@@ -24,7 +25,7 @@ EXPECTED: dict[str, tuple[str | None, list[str] | None]] = {
     "S9": ("S3", ["seeds", "target_kl"]),
     "S10": ("S4", ["seeds", "target_kl"]),
     "S11": ("S5", ["seeds", "target_kl"]),
-    "L": ("S11", ["steps", "checkpoint_every"]),
+    "L1": ("S11", ["steps", "checkpoint_every"]),
     "B0": (None, None),
     "B1": ("B0", ["bc.label_smoothing"]),
     "B2": ("B0", ["bc.entropy_coef"]),
@@ -110,13 +111,31 @@ def test_bc_configs_have_the_seeds_of_the_bc_reruns(name: str) -> None:
 
 
 def test_long_run_budget() -> None:
-    """L (experiments/README.md, "Long-run budget (L)"): at most 18,360 s at the slowest
+    """L1 (experiments/README.md, "Long-run budget (L1)"): at most 18,360 s at the slowest
     quarter rate of S11 (240.1 steps per second per training) plus S11's final evaluation
     (471 s), and its checkpoints up to S11's budget fall on S11's checkpoint steps."""
-    long = load_config(EXPERIMENTS / "L.json")
+    long = load_config(EXPERIMENTS / "L1.json")
     s11 = load_config(EXPERIMENTS / "S11.json")
     assert long.steps % long.checkpoint_every == 0
     assert long.checkpoint_every % s11.checkpoint_every == 0
     assert s11.steps % long.checkpoint_every == 0
     assert long.steps / 240.1 + 471 <= 18360
     assert long.seeds == s11.seeds
+
+
+def test_renamed_long_run_folder_resumes_with_l1(tmp_path) -> None:
+    """The long run had another id until its folder was renamed to L1 (#326): only `config.id`
+    of each seed's `config.json` changed, the `changes` text kept the old wording. A resume with
+    experiments/L1.json and the stored seed and steps finds no difference."""
+    config = load_config(EXPERIMENTS / "L1.json")
+    stored_config = config.model_dump(mode="json")
+    stored_config["changes"] = "long-run budget (the text the run stored under its old name)"
+    seed_folder = tmp_path / "L1" / "seed2"
+    seed_folder.mkdir(parents=True)
+    (seed_folder / "config.json").write_text(
+        json.dumps({"config": stored_config, "seed": 2, "steps": 4235264}), encoding="utf-8"
+    )
+    stored = json.loads((seed_folder / "config.json").read_text(encoding="utf-8"))
+    assert stored["config"]["id"] == "L1"
+    assert _resume_problems(stored, config, stored["seed"], stored["steps"]) == []
+    assert _resume_problems(stored, config, 3, stored["steps"]) == ["seed"]

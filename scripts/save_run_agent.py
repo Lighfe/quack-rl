@@ -4,7 +4,7 @@ Usage: uv run --group rl python scripts/save_run_agent.py RUN_DIR --agent-name N
     --agents-root PATH [--step N]
 
 RUN_DIR is one seed folder written by scripts/run_experiment.py, for example
-data/experiments/L/seed0. It must have `done.json`.
+data/experiments/L1/seed0. It must have `done.json`.
 
 - PPO run: the agent gets `checkpoints/step_<N>.zip`; N is the final step (from `done.json`)
   unless --step names another checkpoint.

@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Run the long run L (experiments/L.json: S11 with the long-run budget) and save one agent per seed.
+# Run the long run L1 (experiments/L1.json: S11 with the long-run budget) and save one agent per seed.
 #
 # Steps, one after another; the script stops at the first step that fails:
 #   0. Checks before anything runs: the BC start of every seed exists, and none of the agent
 #      names is taken under AGENTS_ROOT (so the agents can be saved after the ~5 h run).
-#   1. Trial: L with all 4 seeds, 8,192 steps, to /tmp/quack-trial-l. It stops when the peak
+#   1. Trial: L1 with all 4 seeds, 8,192 steps, to /tmp/quack-trial-l1. It stops when the peak
 #      memory of the whole run is above 85% of PPO_MEM_MAX, and saves one trial agent into a
 #      temporary agents root, so the save step is checked before the long run.
-#   2. L in full, to data/experiments.
-#   3. Reproducibility check (reported, does not stop): per seed, the ppo.csv rows of L up to
+#   2. L1 in full, to data/experiments.
+#   3. Reproducibility check (reported, does not stop): per seed, the ppo.csv rows of L1 up to
 #      S11's budget (962,560) are compared with S11's, wall_seconds left out. Same config and
 #      seed, so on this machine they should be equal; a difference is worth a look, not an error.
 #   4. One agent per seed from its final checkpoint: AGENTS_ROOT/AGENT_PREFIX-seed<k>
@@ -25,7 +25,7 @@
 #   --skip-agents  skip step 4 (save them later with scripts/save_run_agent.py)
 #
 # Environment: PPO_MEM_MAX (default 6G), AGENTS_ROOT (default data/agents), AGENT_PREFIX
-# (default long-s11), LOG (default data/experiments/run_long.log).
+# (default l1), LOG (default data/experiments/run_long.log).
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -33,17 +33,17 @@ cd "$(dirname "$0")/.."
 if [ -z "${QUACK_INHIBITED:-}" ]; then
     export QUACK_INHIBITED=1
     exec systemd-inhibit --what=sleep:idle:handle-lid-switch --who=quack-rl \
-        --why="long PPO run L" "$0" "$@"
+        --why="long PPO run L1" "$0" "$@"
 fi
 
-CONFIG=experiments/L.json
-TRIAL_OUT=/tmp/quack-trial-l
+CONFIG=experiments/L1.json
+TRIAL_OUT=/tmp/quack-trial-l1
 OUT=data/experiments
 TRIAL_STEPS=8192
 SEEDS=(0 1 2 3)
 PPO_MEM_MAX=${PPO_MEM_MAX:-6G}
 AGENTS_ROOT=${AGENTS_ROOT:-data/agents}
-AGENT_PREFIX=${AGENT_PREFIX:-long-s11}
+AGENT_PREFIX=${AGENT_PREFIX:-l1}
 LOG=${LOG:-data/experiments/run_long.log}
 
 skip_trial=0
@@ -140,24 +140,24 @@ done
 # 1. Trial
 if [ "$skip_trial" -eq 0 ]; then
     rm -rf "$TRIAL_OUT"
-    run_one "L trial (seeds 0-3, $TRIAL_STEPS steps)" "$PPO_MEM_MAX" \
+    run_one "L1 trial (seeds 0-3, $TRIAL_STEPS steps)" "$PPO_MEM_MAX" \
         --config "$CONFIG" --out "$TRIAL_OUT" --steps "$TRIAL_STEPS" --threads 1
     cap_bytes=$(numfmt --from=iec "$PPO_MEM_MAX")
     if [ -n "$LAST_SCOPE_PEAK" ] && [ "$LAST_SCOPE_PEAK" -gt $((cap_bytes * 85 / 100)) ]; then
-        log "L trial: peak memory $((LAST_SCOPE_PEAK / 1024)) kB is above 85% of" \
+        log "L1 trial: peak memory $((LAST_SCOPE_PEAK / 1024)) kB is above 85% of" \
             "PPO_MEM_MAX $PPO_MEM_MAX; raise PPO_MEM_MAX and run again"
         exit 1
     fi
     trial_agents=$(mktemp -d)
-    save_agent "$TRIAL_OUT/L/seed0" --agent-name trial --agents-root "$trial_agents"
+    save_agent "$TRIAL_OUT/L1/seed0" --agent-name trial --agents-root "$trial_agents"
     rm -rf "$trial_agents"
-    log "L trial: agent save checked"
+    log "L1 trial: agent save checked"
 else
-    log "L trial: skipped (--skip-trial)"
+    log "L1 trial: skipped (--skip-trial)"
 fi
 
 # 2. The full run
-run_one "L" "$PPO_MEM_MAX" --config "$CONFIG" --out "$OUT" --threads 1 "${resume[@]}"
+run_one "L1" "$PPO_MEM_MAX" --config "$CONFIG" --out "$OUT" --threads 1 "${resume[@]}"
 
 # 3. Reproducibility check against S11 (reported only)
 uv run python - "$OUT" <<'EOF' | tee -a "$LOG"
@@ -177,24 +177,24 @@ for k in range(4):
                 for row in csv.DictReader(handle)
                 if int(row["steps"]) <= limit
             ]
-    s11, long = rows("S11"), rows("L")
+    s11, long = rows("S11"), rows("L1")
     if s11 is None or long is None:
         print(f"reproducibility seed {k}: ppo.csv missing, not compared")
         continue
     first = next((a["steps"] for a, b in zip(s11, long) if a != b), None)
     if first is None and len(s11) == len(long):
-        print(f"reproducibility seed {k}: L equals S11 up to {limit} ({len(s11)} rows)")
+        print(f"reproducibility seed {k}: L1 equals S11 up to {limit} ({len(s11)} rows)")
     else:
-        print(f"reproducibility seed {k}: L differs from S11 from step {first or 'end'}")
+        print(f"reproducibility seed {k}: L1 differs from S11 from step {first or 'end'}")
 EOF
 
 # 4. The agents
 if [ "$skip_agents" -eq 0 ]; then
     for k in "${SEEDS[@]}"; do
-        save_agent "$OUT/L/seed$k" --agent-name "$AGENT_PREFIX-seed$k" \
+        save_agent "$OUT/L1/seed$k" --agent-name "$AGENT_PREFIX-seed$k" \
             --agents-root "$AGENTS_ROOT" | tee -a "$LOG"
     done
 else
     log "agents: skipped (--skip-agents)"
 fi
-log "L: all done"
+log "L1: all done"

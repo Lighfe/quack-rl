@@ -44,7 +44,7 @@ laptop (8 cores, CPU, 15 GB RAM). Its time is planned from the measured step rat
 `docs/specs/2026-11-09-screening-and-bc-start.md`, "Budgets"):
 
 - screening (S0-S5): at most 1.5 h = 5,400 s, with at least 6 checkpoints
-- long run (L): at most 6 h minus 15% = 6 h x 0.85 = 18,360 s
+- long run (L1): at most 6 h minus 15% = 6 h x 0.85 = 18,360 s
 
 ### Measurement
 
@@ -88,9 +88,9 @@ steps / checkpoint_every = 962,560 / 96,256 = 10  >=  6
 - The evaluators keep up: a checkpoint comes every 96,256 / 194.2 = 495.7 s, and one evaluator
   pass takes 94 s.
 
-### Long-run budget (L)
+### Long-run budget (L1)
 
-L is S11 (chosen after screening 5) with a longer budget. S11's update stops early
+L1 is S11 (chosen after screening 5) with a longer budget. S11's update stops early
 (`target_kl` 0.03, about 3 passes per update instead of 10), so it is faster than the 194.2 steps
 per second above, which were measured for 10 passes. The rate is re-measured from S11 (4 seeds,
 8 processes, `train_seconds` in `done.json` and `wall_seconds` in `ppo.csv`):
@@ -113,10 +113,10 @@ steps_long / rate + final evaluation time
 - The budget is set by the slowest quarter rate, since the number of passes per update can
   change over a longer run. One more checkpoint interval, 4,427,776 steps, gives
   4,427,776 / 240.1 + 471 = 18,912 s > 18,360 s.
-- `checkpoint_every` is a multiple of S11's 96,256, so L's checkpoints at 192,512 ... 962,560
-  fall on S11's checkpoint steps. Same config and seeds: L's first 962,560 steps should repeat
+- `checkpoint_every` is a multiple of S11's 96,256, so L1's checkpoints at 192,512 ... 962,560
+  fall on S11's checkpoint steps. Same config and seeds: L1's first 962,560 steps should repeat
   S11 (checked for the first 3,072 steps of seed 0: `ppo.csv` equal except `wall_seconds`), so
-  the part beyond 962,560 is what L adds.
+  the part beyond 962,560 is what L1 adds.
 - The evaluators keep up: a checkpoint comes every 192,512 / 255.6 = 753 s.
 
 ### The long run
@@ -124,7 +124,7 @@ steps_long / rate + final evaluation time
 Run it (all steps logged to `data/experiments/run_long.log`):
 
 ```
-scripts/run_long.sh                 # checks, trial, L, reproducibility check, agents
+scripts/run_long.sh                 # checks, trial, L1, reproducibility check, agents
 scripts/run_long.sh --skip-trial    # without the trial
 scripts/run_long.sh --resume        # after an interruption
 ```
@@ -132,28 +132,44 @@ scripts/run_long.sh --resume        # after an interruption
 - Before anything runs it checks that B2's `model.pt` of seeds 0-3 exist and that the agent
   names are free, so the agents can be saved after the run.
 - The whole script runs under `systemd-inhibit` (no suspend, idle sleep or lid-switch sleep).
-- A trial of 8,192 steps with all 4 seeds goes to `/tmp/quack-trial-l` (memory check as in
+- A trial of 8,192 steps with all 4 seeds goes to `/tmp/quack-trial-l1` (memory check as in
   screening 5) and saves one agent into a temporary root, to check the save step.
-- After L it compares L's `ppo.csv` up to 962,560 with S11's per seed and logs the result. A
+- After L1 it compares L1's `ppo.csv` up to 962,560 with S11's per seed and logs the result. A
   resumed run restarts the opponent mix and the env generators, so it differs after the resume.
 - Then it saves the final checkpoint of each seed as an agent:
-  `data/agents/long-s11-seed<k>/` (seat `agent:long-s11-seed<k>`). `AGENTS_ROOT` and
+  `data/agents/l1-seed<k>/` (seat `agent:l1-seed<k>`). `AGENTS_ROOT` and
   `AGENT_PREFIX` change the folder and the names.
 
 `scripts/save_run_agent.py RUN_DIR --agent-name NAME --agents-root PATH [--step N]` saves any
 finished seed folder (PPO: a checkpoint, default the final one; BC: `model.pt`) as an agent.
 
-### Decision rule for L (written before the run)
+### Decision rule for L1 (written before the run)
 
 - **Agents.** The agents are the final checkpoints, chosen before the run. A best checkpoint
   picked from `eval.csv` (50 games per opponent and mode) would be picked on noise.
 - **Does more training help?** For each seed, the greedy preset win rate at the last checkpoint
   is compared with the one at 962,560 (S11's end; both from `eval.csv`), and the 4-seed mean
-  of L's `final_eval.csv` score with S11's 0.5585. L helps when the mean is higher and at least
+  of L1's `final_eval.csv` score with S11's 0.5585. L1 helps when the mean is higher and at least
   3 of 4 seeds are not lower at the last checkpoint than at 962,560.
 - **Decline.** If the preset curve (mean over seeds x presets) drops below its value at
   962,560 for the last 3 checkpoints, the result goes to the owner before any further run.
 - The sense check (see "Sense check after a screening") is written as usual.
+
+**Result (2026-11-29):** L1 does not help. Score (mean greedy `win_rate` over 4 seeds x 3
+presets in `final_eval.csv`) 0.5694 against S11's 0.5585, so the mean is higher; per seed 0.3950,
+0.7117, 0.5375, 0.6333. Greedy preset win rate at 962,560 / at the last checkpoint (4,235,264),
+from `eval.csv`: seed 0 0.5033 / 0.3933, seed 1 0.5067 / 0.5700, seed 2 0.6000 / 0.5700, seed 3
+0.5767 / 0.6967. Only 2 of 4 seeds (1 and 3) are not lower, 3 are needed, so "L1 helps" fails.
+Decline: the preset curve is 0.5467 at 962,560 and 0.5025, 0.5783, 0.5575 at the last 3
+checkpoints, not below it at all three, so the decline rule does not trigger. The curve is flat
+at about 0.5 from 577,536 on (see part 6 of `docs/analysis/2026-11-screening.md`, also for the
+sense check). The agents are `data/agents/l1-seed<k>/`; `agent:ppo` is seed 1, the highest final
+score.
+
+Name: the run was named L until its folder was renamed to L1 on 2026-11-29
+(`data/experiments/L/` to `data/experiments/L1/`, `config.id` in each seed's `config.json`, the
+agents `long-s11-seed<k>` saved again as `l1-seed<k>`). `data/experiments/run_long.log` still
+names L.
 
 ## Screening 4: S8
 
@@ -260,7 +276,7 @@ keeps the BC start from getting worse in PPO, and which BC start is best with it
 - S7 (0.1714) is shown for orientation only. S9-S11 differ from S7 in the start, the reward and
   the opponents, so a gap between them has no single cause.
 
-L stays on hold. What follows S9-S11 is the owner's decision.
+L1 stays on hold. What follows S9-S11 is the owner's decision.
 
 **Result (2026-11-12):** all three arms beat their baselines at 10 of 10 checkpoints (seeds
 0-2). Score over seeds 0-3: S9 0.522, S10 0.421, S11 0.559. S10 fails the decline check (0.473
@@ -268,7 +284,7 @@ at the first checkpoint, 0.372 at the last); S9 and S11 pass, and no seed gives 
 of an arm's score. Best arm: S11 (B2 start), also the one with the smallest seed spread (sd
 0.060) and the largest gain over its BC start (+0.100). S11 over S9 is not clear (paired
 difference +0.037, SE 0.040). Gradient steps: about 50,000 per seed for S9-S11 against 150,400
-for S3-S5, so the early stop and less training are not separated. The owner chose S11 for L.
+for S3-S5, so the early stop and less training are not separated. The owner chose S11 for L1.
 
 ## Sense check after a screening
 

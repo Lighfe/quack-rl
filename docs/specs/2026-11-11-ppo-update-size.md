@@ -13,6 +13,7 @@ too large.
 
 - `approx_kl` (mean over all minibatches of one update) is 0.05 at the start and 0.10-0.16 later,
   in every experiment. 0.01-0.02 is common for PPO.
+  Correction (2026-11-29): the logged `approx_kl` is the mean over the minibatches of the last pass that ran, not over the whole update; see part 4 of `docs/analysis/2026-11-screening.md`.
 - The setup is SB3's defaults: `n_steps` 1,024, `batch_size` 64, `n_epochs` 10, so 160 gradient
   steps per update on about 12 games (about 1.5 wins in S1). No `target_kl`, `ent_coef` 0.
 - Entropy falls from 0.87 to about 0.15 even in S0, where nearly every game is lost.
@@ -142,6 +143,7 @@ Everything else as S1: opponents, reward `win_loss`, hidden 256, seeds 0, 1, 2, 
   the config's `changes` text and in the record, before the run. Note for that choice: SB3 stops
   an update when the KL of a minibatch is above 1.5 x `target_kl`, while the logged `approx_kl`
   is the mean over the whole update.
+  Correction (2026-11-29): the logged `approx_kl` is the mean over the minibatches of the last pass that ran, not over the whole update; see part 4 of `docs/analysis/2026-11-screening.md`.
 - Commands as in parts 1 and 2 (`systemd-run ... MemoryMax=4G ... /usr/bin/time -v`,
   `--threads 1`), one after the other.
 
