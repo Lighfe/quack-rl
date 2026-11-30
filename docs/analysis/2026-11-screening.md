@@ -1024,3 +1024,283 @@ S7 looks better than S1; S6 does not. This is a suggestion, not the result of a 
   unchanged and fewer passes (`n_epochs` 3 instead of 10, without `target_kl`) to test the
   reuse reading above. S7's setting with a BC start (as S5) was not tried. All of these are
   outside this issue.
+
+## Part 6: Long run L1
+
+Issue: #326. Spec: `docs/specs/2026-11-29-wrap-up-and-roadmap.md` (R1). `experiments/L1.json` is S11
+(B2 start, reward `margin`, the three presets, `target_kl` 0.03, seeds 0-3) with the long-run
+budget: `steps` 4,235,264 and `checkpoint_every` 192,512 (`experiments/README.md`, "Long-run
+budget (L1)"). The run was named L until its folder was renamed to L1 on 2026-11-29; its log
+`data/experiments/run_long.log` and the `git_commit` of its seeds are from that time. The
+rename changed only `config.id` in each seed's `config.json` (evidence:
+`docs/evidence/326-l1-data.md`). The decision rule was committed before the run ("Decision rule
+for L1" in `experiments/README.md`). The numbers below are recomputed from `eval.csv` and
+`final_eval.csv`; no new run was made.
+
+### Commands
+
+```
+scripts/run_long.sh
+```
+
+The script ran a trial (all 4 seeds, 8,192 steps, to a temporary folder), then the full run with
+`run_experiment.py --config experiments/L.json --out data/experiments --threads 1` (the config
+path of that time) under `systemd-run --user --scope -p MemoryMax=6G -p MemorySwapMax=0
+/usr/bin/time -v`, then the reproducibility check against S11 and the agents.
+
+### Run data
+
+From `data/experiments/run_long.log` (start and end UTC; peak RSS is the largest single process,
+peak memory the `memory.peak` of the whole scope):
+
+| run | start | end | wall time | exit code | peak RSS (kB) | peak memory (kB) | `--resume` |
+|---|---|---|---|---|---|---|---|
+| trial (seeds 0-3, 8,192 steps) | 2026-11-12T14:05:19Z | 2026-11-12T14:14:40Z | 9:21.53 | 0 | 825,256 | 1,806,376 | no |
+| L1 (logged as L) | 2026-11-12T14:14:41Z | 2026-11-12T19:17:38Z | 5:02:57 | 0 | 831,820 | 4,279,708 | no |
+
+Planned time (`experiments/README.md`, "Long-run budget (L1)"): 17,041 s at S11's whole-run rate,
+18,111 s at its slowest quarter rate, at most 18,360 s. The run took 18,177 s (5:02:57). The
+slowest seed (seed 1) trained 4,235,264 steps in 17,746.8 s, 238.6 steps per second, a little
+below the 240.1 that set the budget.
+
+Reproducibility check (logged by the script): for each seed, the `ppo.csv` rows up to 962,560
+are equal to S11's except `wall_seconds` (940 rows each). The `eval.csv` rows of the five
+checkpoints 192,512 ... 962,560 are equal to S11's rows at the same steps as well (40 rows per
+seed, no difference), so L1's first 962,560 steps are S11 and the part beyond is what L1 adds.
+
+Per seed (`done.json` and `config.json`):
+
+| seed | `steps` in `done.json` | `train_seconds` | `git_commit` |
+|---|---|---|---|
+| 0 | 4,235,264 | 17353.466 | `0351b76` |
+| 1 | 4,235,264 | 17746.831 | `0351b76` |
+| 2 | 4,235,264 | 17325.956 | `0351b76` |
+| 3 | 4,235,264 | 17310.852 | `0351b76` |
+
+sha256 of the `final_eval.csv` files (the same before and after the rename):
+
+| file | sha256 |
+|---|---|
+| `data/experiments/L1/seed0/final_eval.csv` | `60192d80a0245f03ee6f3d1df22a399f0b08af35f9a9c2a4f4f2d776afb96004` |
+| `data/experiments/L1/seed1/final_eval.csv` | `364c0c3a61685589ebd7b0054434db64ae84f56acfe72be3e0fd8ad42147c8c7` |
+| `data/experiments/L1/seed2/final_eval.csv` | `7eb988fa2830b1d37ad6c6ad33579dd6cb9a5114dcc84eb4b3a4b29cafd2b266` |
+| `data/experiments/L1/seed3/final_eval.csv` | `083dae6689f75ed282cdac58bdbf9f3a17e709b09f5644d37ce0b159b1cba4c5` |
+
+### Final table
+
+The `greedy` rows of the four `final_eval.csv` files (the last checkpoint, 4,235,264; 200 games
+per opponent), copied unchanged (`seed` added from the folder name). The score uses the rows
+against the three presets; the `bot:random` rows are reported, not scored.
+
+| seed | step | opponent | mode | games | wins | draws | losses | win_rate | ci_low | ci_high |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 0 | 4235264 | bot:topchip-draw20-pts6 | greedy | 200 | 89 | 4 | 107 | 0.455 | 0.387482193098835 | 0.524213886275119 |
+| 0 | 4235264 | bot:spendmost-draw20-pts6 | greedy | 200 | 76 | 6 | 118 | 0.395 | 0.32984101013207967 | 0.46411650840714636 |
+| 0 | 4235264 | bot:blackpurple-draw20-pts6 | greedy | 200 | 62 | 10 | 128 | 0.335 | 0.2732408697841632 | 0.40297808792033485 |
+| 0 | 4235264 | bot:random | greedy | 200 | 200 | 0 | 0 | 1.0 | 0.9811546736227335 | 1.0 |
+| 1 | 4235264 | bot:topchip-draw20-pts6 | greedy | 200 | 142 | 15 | 43 | 0.7475 | 0.6830136077176042 | 0.8026579557256489 |
+| 1 | 4235264 | bot:spendmost-draw20-pts6 | greedy | 200 | 137 | 6 | 57 | 0.7 | 0.6332093162728074 | 0.7592525531762859 |
+| 1 | 4235264 | bot:blackpurple-draw20-pts6 | greedy | 200 | 132 | 11 | 57 | 0.6875 | 0.6202382799113926 | 0.7476947226971324 |
+| 1 | 4235264 | bot:random | greedy | 200 | 200 | 0 | 0 | 1.0 | 0.9811546736227335 | 1.0 |
+| 2 | 4235264 | bot:topchip-draw20-pts6 | greedy | 200 | 99 | 6 | 95 | 0.51 | 0.44118587678458643 | 0.5784372166878682 |
+| 2 | 4235264 | bot:spendmost-draw20-pts6 | greedy | 200 | 106 | 8 | 86 | 0.55 | 0.48075615138475697 | 0.6173593159775166 |
+| 2 | 4235264 | bot:blackpurple-draw20-pts6 | greedy | 200 | 107 | 7 | 86 | 0.5525 | 0.483243732084336 | 0.619777508646051 |
+| 2 | 4235264 | bot:random | greedy | 200 | 200 | 0 | 0 | 1.0 | 0.9811546736227335 | 1.0 |
+| 3 | 4235264 | bot:topchip-draw20-pts6 | greedy | 200 | 128 | 8 | 64 | 0.66 | 0.5918849552683626 | 0.7220845402909121 |
+| 3 | 4235264 | bot:spendmost-draw20-pts6 | greedy | 200 | 121 | 9 | 70 | 0.6275 | 0.5586837387852758 | 0.6915107029885211 |
+| 3 | 4235264 | bot:blackpurple-draw20-pts6 | greedy | 200 | 118 | 9 | 73 | 0.6125 | 0.5434671572052228 | 0.6772926443598923 |
+| 3 | 4235264 | bot:random | greedy | 200 | 200 | 0 | 0 | 1.0 | 0.9811546736227335 | 1.0 |
+
+| seed | L1 | S11 | L1 - S11 |
+|---|---|---|---|
+| 0 | 0.3950 | 0.5175 | -0.1225 |
+
+### Scores
+
+A seed's final score is the mean `win_rate` of its 3 `greedy` preset rows of `final_eval.csv`;
+the run's score is the mean over seeds 0-3. S11 is the reference run of screening 5 (its last
+checkpoint, 962,560).
+
+| 2 | 0.5375 | 0.5958 | -0.0583 |
+| 3 | 0.6333 | 0.6225 | +0.0108 |
+| mean | 0.5694 | 0.5585 | +0.0108 |
+0.569375 0.5585416666666666
+
+Unrounded: L1 = 0.569375, S11 = 0.5585416666666666. The paired difference over the four seeds is
++0.0108 (standard error 0.0728). The seed spread is larger than S11's (sd 0.136 against 0.060);
+the largest seed share is 31% (seed 1).
+
+### Learning curve
+
+Per checkpoint `step` of `eval.csv`: the greedy preset win rate per seed (mean over the 3 presets,
+50 games each) and the curve (mean over 4 seeds x 3 presets). The first five rows are S11's
+values too (see "Run data"). Against `bot:random` every seed has `win_rate` 1.0 at every
+checkpoint.
+
+| step | seed 0 | seed 1 | seed 2 | seed 3 | mean |
+|---|---|---|---|---|---|
+| 192,512 | 0.5500 | 0.4933 | 0.2400 | 0.5433 | 0.4567 |
+| 385,024 | 0.6367 | 0.4300 | 0.3567 | 0.4967 | 0.4800 |
+| 577,536 | 0.6133 | 0.5133 | 0.6100 | 0.6000 | 0.5842 |
+| 770,048 | 0.5033 | 0.5933 | 0.6567 | 0.6300 | 0.5958 |
+| 962,560 | 0.5033 | 0.5067 | 0.6000 | 0.5767 | 0.5467 |
+| 1,155,072 | 0.5267 | 0.5767 | 0.5800 | 0.3933 | 0.5192 |
+| 1,347,584 | 0.4400 | 0.3333 | 0.3533 | 0.4433 | 0.3925 |
+| 1,540,096 | 0.5067 | 0.3367 | 0.5600 | 0.7100 | 0.5283 |
+| 1,732,608 | 0.3300 | 0.6500 | 0.5333 | 0.5767 | 0.5225 |
+| 1,925,120 | 0.5833 | 0.4800 | 0.5467 | 0.5533 | 0.5408 |
+| 2,117,632 | 0.4200 | 0.5300 | 0.5133 | 0.5633 | 0.5067 |
+| 2,310,144 | 0.4733 | 0.5733 | 0.5433 | 0.6133 | 0.5508 |
+| 2,502,656 | 0.5300 | 0.6800 | 0.4267 | 0.6500 | 0.5717 |
+| 2,695,168 | 0.4767 | 0.3300 | 0.6333 | 0.5133 | 0.4883 |
+| 2,887,680 | 0.5533 | 0.5100 | 0.6100 | 0.3167 | 0.4975 |
+| 3,080,192 | 0.5800 | 0.5800 | 0.5567 | 0.4833 | 0.5500 |
+| 3,272,704 | 0.3233 | 0.6033 | 0.4167 | 0.5800 | 0.4808 |
+| 3,465,216 | 0.6900 | 0.3367 | 0.5600 | 0.3233 | 0.4775 |
+| 3,657,728 | 0.5400 | 0.4500 | 0.4967 | 0.5367 | 0.5058 |
+| 3,850,240 | 0.5167 | 0.4567 | 0.5000 | 0.5367 | 0.5025 |
+| 4,042,752 | 0.6867 | 0.4967 | 0.6600 | 0.4700 | 0.5783 |
+| 4,235,264 | 0.3933 | 0.5700 | 0.5700 | 0.6967 | 0.5575 |
+
+### PPO metrics
+
+Per fifth of the run (by the `steps` column; 827 or 828 updates per seed): the mean over seeds
+0-3 of the mean over the fifth's rows of `ppo.csv`. `approx_kl` is the mean KL of the last pass
+of each update (part 4); `mean_reward` is the `margin` reward.
+
+| fifth (steps) | rows | `mean_reward` | `approx_kl` | `clip_fraction` | `entropy` | `explained_variance` | `epochs_run` | `games` |
+|---|---|---|---|---|---|---|---|---|
+| 1 (0-847,052) | 827 | -0.0392 | 0.0223 | 0.0429 | 0.1132 | 0.7083 | 3.2869 | 9.4386 |
+| 2 (847,052-1,694,105) | 827 | -0.0334 | 0.0233 | 0.0421 | 0.0991 | 0.7478 | 3.0741 | 9.3062 |
+| 3 (1,694,105-2,541,158) | 827 | -0.0029 | 0.0227 | 0.0381 | 0.0850 | 0.7541 | 2.8664 | 9.1297 |
+| 4 (2,541,158-3,388,211) | 827 | -0.0484 | 0.0227 | 0.0413 | 0.0942 | 0.7493 | 3.1635 | 9.2494 |
+| 5 (3,388,211-4,235,264) | 828 | -0.0222 | 0.0223 | 0.0359 | 0.0781 | 0.7490 | 2.9955 | 9.1467 |
+
+### Decision rule applied
+
+"Decision rule for L1" in `experiments/README.md`, written before the run:
+
+- **Does more training help?** The mean is higher (0.5694 against S11's 0.5585), but only 2 of
+  4 seeds are not lower at the last checkpoint than at 962,560: seed 0 0.5033 -> 0.3933 (lower),
+  seed 1 0.5067 -> 0.5700, seed 2 0.6000 -> 0.5700 (lower), seed 3 0.5767 -> 0.6967. 3 are
+  needed, so **L1 does not help** by the rule.
+- **Decline.** The curve is 0.5467 at 962,560 and 0.5025, 0.5783, 0.5575 at the last 3
+  checkpoints. It is not below 0.5467 at all three, so the decline rule does not trigger.
+- **Agents.** The final checkpoints, as chosen before the run: `agent:l1-seed0` ... `agent:l1-seed3`
+  (`data/agents/l1-seed<k>/`). `agent:ppo` is seed 1, the seed with the highest final score
+  (0.7117), saved from `data/experiments/L1/seed1` (its final checkpoint, 4,235,264).
+
+### Sense check after L1
+
+L1 makes sense: more than four times S11's training gives the same level, not a better one. The
+first 962,560 steps repeat S11 exactly (`ppo.csv` and `eval.csv`), so the comparison is fair and
+the rest is what the longer budget adds. The curve rises to about 0.58-0.60 at 577,536 and
+770,048 and then stays flat: the mean over the 17 checkpoints after 962,560 is 0.516 (min
+0.3925 at 1,347,584, max 0.5783 at 4,042,752), a little below the 0.576 of S11's last four
+checkpoints (577,536 ... 962,560), and 12 of these 17 checkpoints are below the value at
+962,560. The training metrics show the same plateau: `mean_reward` stays between -0.05 and
+0.00 in every fifth, `explained_variance` at about 0.75, `approx_kl` at 0.022-0.023 with about
+3 passes per update (the early stop works over the whole run), and entropy falls slowly from
+0.113 to 0.078. Against `bot:random` every seed wins every checkpoint game. So the policy has
+reached the level of this setup, and further updates move it around that level instead of up.
+
+Things to say plainly:
+
+- **Large swings per seed.** After 962,560 each seed moves between about 0.32 and 0.71 from one
+  checkpoint to the next (seed 3: 0.7100 at 1,540,096, 0.3167 at 2,887,680). The noise of 150
+  games at a win rate of 0.5 is about 0.04, so these swings are real changes of the policy, as
+  in S7 (part 4). The final checkpoint, chosen before the run, is one draw from this: the rule's
+  per-seed comparison of the last checkpoint with 962,560 is close to a coin flip for each seed.
+- **Seed 1's final score.** Seed 1's last checkpoint scores 0.5700 in `eval.csv` (150 games) and
+  0.7117 in `final_eval.csv` (600 games), a gap of about 3 standard errors; for the other seeds
+  the two agree within 0.07. The two evaluations use different deals; I have no other
+  explanation. `agent:ppo` is seed 1 by the rule (highest final score), but its true level may
+  be lower than 0.71.
+- **Score against S11.** +0.0108 with a standard error of 0.0728 is no measurable difference.
+
+Nothing here is implausible in the sense of the README: no seed collapses, no metric drifts, and
+a plateau with fixed opponents and small updates is what one would expect. The result does not
+call for a further long run of this setup.
+
+The snippet that computed the scores, the decision rule and the learning curve (run from the
+repo root):
+
+```python
+import csv, sys
+from pathlib import Path
+
+PRESETS = ("bot:topchip-draw20-pts6", "bot:spendmost-draw20-pts6", "bot:blackpurple-draw20-pts6")
+SEEDS = (0, 1, 2, 3)
+ROOT = Path("data/experiments")
+EXP = "L1"
+
+
+def greedy(path):
+    with open(path, newline="") as f:
+        return [r for r in csv.DictReader(f) if r["mode"] == "greedy" and r["opponent"] in PRESETS]
+
+
+def seed_score(exp, seed):
+    rows = greedy(ROOT / exp / f"seed{seed}" / "final_eval.csv")
+    assert len(rows) == 3
+    return sum(float(r["win_rate"]) for r in rows) / 3
+
+
+def seed_curve(exp, seed):
+    by_step = {}
+    for r in greedy(ROOT / exp / f"seed{seed}" / "eval.csv"):
+        by_step.setdefault(int(r["step"]), []).append(float(r["win_rate"]))
+    assert all(len(v) == 3 for v in by_step.values())
+    return {s: sum(v) / 3 for s, v in sorted(by_step.items())}
+
+
+scores = {k: seed_score(EXP, k) for k in SEEDS}
+s11 = {k: seed_score("S11", k) for k in SEEDS}
+run, run_s11 = sum(scores.values()) / 4, sum(s11.values()) / 4
+print("final score per seed:", {k: round(v, 4) for k, v in scores.items()}, "run", run)
+print("S11 per seed:", {k: round(v, 4) for k, v in s11.items()}, "run", run_s11)
+curves = {k: seed_curve(EXP, k) for k in SEEDS}
+steps = sorted(curves[0])
+assert all(sorted(c) == steps for c in curves.values())
+last = steps[-1]
+not_lower = [k for k in SEEDS if curves[k][last] >= curves[k][962560]]
+print("per seed at 962,560 / last:", {k: (round(curves[k][962560], 4), round(curves[k][last], 4)) for k in SEEDS})
+print("seeds not lower at the last checkpoint:", not_lower)
+print("L1 helps:", run > run_s11 and len(not_lower) >= 3)
+mean = {s: sum(curves[k][s] for k in SEEDS) / 4 for s in steps}
+print("curve at 962,560:", mean[962560], "last 3:", [round(mean[s], 4) for s in steps[-3:]])
+print("decline:", all(mean[s] < mean[962560] for s in steps[-3:]))
+best = max(SEEDS, key=lambda k: (scores[k], -k))
+print("ppo seed:", best)
+for s in steps:
+    print(f"| {s:,} | " + " | ".join(f"{curves[k][s]:.4f}" for k in SEEDS) + f" | {mean[s]:.4f} |")
+```
+
+The snippet that computed the PPO metrics table:
+
+```python
+import csv, sys
+from pathlib import Path
+ROOT = Path("data/experiments")
+EXP = "L1"
+METRICS = ("mean_reward", "approx_kl", "clip_fraction", "entropy", "explained_variance", "epochs_run", "games")
+N = 4235264
+FIFTHS = [(i * N // 5, (i + 1) * N // 5) for i in range(5)]
+out = {}
+for seed in (0, 1, 2, 3):
+    with open(ROOT / EXP / f"seed{seed}" / "ppo.csv", newline="") as f:
+        rows = list(csv.DictReader(f))
+    assert int(rows[-1]["steps"]) == N, rows[-1]["steps"]
+    for i, (lo, hi) in enumerate(FIFTHS):
+        part = [r for r in rows if lo < int(r["steps"]) <= hi]
+        for m in METRICS:
+            out.setdefault((i, m), []).append(sum(float(r[m]) for r in part) / len(part))
+        out.setdefault((i, "rows"), []).append(len(part))
+for i, (lo, hi) in enumerate(FIFTHS):
+    cells = [f"{sum(out[(i, m)]) / 4:.4f}" for m in METRICS]
+    print(f"| {i + 1} ({lo:,}-{hi:,}) | {out[(i, 'rows')][0]} | " + " | ".join(cells) + " |")
+# per seed per fifth: mean_reward and entropy
+for m in ("mean_reward", "entropy", "epochs_run"):
+    for seed in range(4):
+        print(m, seed, [round(out[(i, m)][seed], 3) for i in range(5)])
+```
