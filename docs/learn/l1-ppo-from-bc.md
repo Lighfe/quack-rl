@@ -205,10 +205,21 @@ paper treats gamma itself as a bias-variance knob of the estimator, not only as 
 
 ### What it does in our run
 
-- With about 108 decisions per game, the end reward reaches the first decision of a game with
-  weight 0.99^108, about 0.34. So the critic's target early in a game is about a third of the
-  final margin (plus what the critic itself predicts), and late decisions get sharper credit than
-  early ones.
+- With about 108 decisions per game, two different weights of the end reward matter for the
+  first decision of a game, and they must not be mixed up:
+  - **Discounted return** (what the value of a state means with gamma 0.99): the end reward
+    counts with weight 0.99^108, about 0.34. This is what a perfect critic would predict for an
+    early state, so the discount alone shrinks an early state's value to about a third of the
+    final margin.
+  - **The target SB3 trains on** (the TD(lambda) return of
+    `RolloutBuffer.compute_returns_and_advantage`): the end reward enters an early step's target
+    directly only with weight (gamma * lambda)^108 = (0.99 * 0.95)^108, about 0.0013. The rest
+    of that target is made of the critic's own predictions for the later states of the game
+    (each later step adds a share (1 - lambda) of its value estimate). So early in a game the
+    target is almost all the critic's own guess; the end reward reaches the first decisions
+    mainly by being passed back through the critic over many updates, not directly.
+  - Late decisions get both a larger direct weight and a less discounted value, so they get
+    sharper credit than early ones.
 - All the learning signal of a game is one number at its end. Each rollout of 1,024 steps holds
   about 9.1 to 9.4 game ends (part 6, `games`). Every advantage in the rollout is built from those few
   numbers plus the critic's guesses. This makes the critic important: part 6 logs an
@@ -659,14 +670,17 @@ the committed evidence that speaks for or against it.
 
 2. **The updates are small, and stay small.** About 3 passes per update, `approx_kl` 0.022-0.023
    and `clip_fraction` about 0.04 in every fifth (part 6). The early stop that saved the BC start
-   (section 6) may also limit how far the policy can move per update. Against: 4,136 small
+   (section 6) may also limit how far the policy can move per update. Unsure: no run of L1's length
+   with a looser or no early stop exists, so whether it limits the plateau is untested. Against:
+   4,136 small
    updates are many, and the extra 3.27 million steps after 962,560 did not move the level at
    all, which a "too slow" explanation would not predict.
 
 3. **The learning signal per update is thin and noisy.** One reward per game, about 9.4 games per
    update (part 6, `games`), dice-like chance in every game, and a critic that explains about 75%
-   of the return's variance (`explained_variance` 0.7083-0.7541, part 6). The noise in the
-   advantages may be as large as the effect of a better move. Evidence for: the per-seed curves
+   of the return's variance (`explained_variance` 0.7083-0.7541, part 6). Unsure: the noise in
+   the advantages may be as large as the effect of a better move; the size of either was not
+   measured. Evidence for: the per-seed curves
    swing between about 0.32 and 0.71 from one checkpoint to the next (part 6, "Large swings per
    seed"), much more than the 0.04 evaluation noise, so the policy itself keeps changing without
    getting better.
@@ -677,8 +691,8 @@ the committed evidence that speaks for or against it.
 
 5. **The setup has reached what it can learn against these three bots.** S11's level (0.5585)
    is close to where L1 ends (0.5694), and the BC start was already at about 0.46 (section 5).
-   Perhaps this network, this input and this reward cannot express a much better strategy, or
-   the game's chance limits the win rate against decent bots. Evidence for: the plateau itself.
+   Unsure: this network, this input and this reward may not be able to express a much better
+   strategy, or the game's chance may limit the win rate against decent bots. Evidence for: the plateau itself.
    Evidence against: none in the committed files; there is no known ceiling for this game
    against these bots. Unsure: how high a strong policy could get here.
 
@@ -695,8 +709,16 @@ the committed evidence that speaks for or against it.
 
 8. **The network is losing its ability to learn.** Research reports that networks trained for a
    long time on changing targets can lose plasticity [R25] or overfit to early experience [R26].
-   Evidence: none measured here (no dead-unit counts, no reset experiment). Unsure: this is a
-   hypothesis from the literature only.
+   Evidence (part 6, "PPO metrics" and "Large swings per seed"), indirect and mostly against:
+   `explained_variance` rises from 0.7083 in the first fifth to 0.7541 in the third and holds at
+   0.7490 in the fifth, so the critic keeps fitting its targets as well as before; `approx_kl`
+   stays at 0.0223-0.0233 and `clip_fraction` at 0.0359-0.0429 in every fifth, so each update
+   still moves the policy by about the same amount; and the per-seed scores swing between about
+   0.32 and 0.71 after 962,560 steps, so the policy keeps changing. A network that had lost its
+   ability to learn would show a falling critic fit and shrinking policy changes; none of these
+   numbers shows that. No direct measure exists (no dead-unit counts, no reset experiment).
+   Unsure: these numbers measure how much the network moves, not whether it can still move
+   toward a better policy, so they do not rule the candidate out.
 
 9. **Evaluation noise hides small gains.** 150 games per checkpoint, 4 seeds. The paired
    difference L1 - S11 is +0.0108 with a standard error of 0.0728 (part 6, "Scores"): a gain of a
