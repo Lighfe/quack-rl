@@ -1111,20 +1111,19 @@ against the three presets; the `bot:random` rows are reported, not scored.
 | 3 | 4235264 | bot:blackpurple-draw20-pts6 | greedy | 200 | 118 | 9 | 73 | 0.6125 | 0.5434671572052228 | 0.6772926443598923 |
 | 3 | 4235264 | bot:random | greedy | 200 | 200 | 0 | 0 | 1.0 | 0.9811546736227335 | 1.0 |
 
-| seed | L1 | S11 | L1 - S11 |
-|---|---|---|---|
-| 0 | 0.3950 | 0.5175 | -0.1225 |
-
 ### Scores
 
 A seed's final score is the mean `win_rate` of its 3 `greedy` preset rows of `final_eval.csv`;
 the run's score is the mean over seeds 0-3. S11 is the reference run of screening 5 (its last
 checkpoint, 962,560).
 
+| seed | L1 | S11 | L1 - S11 |
+|---|---|---|---|
+| 0 | 0.3950 | 0.5175 | -0.1225 |
+| 1 | 0.7117 | 0.4983 | +0.2133 |
 | 2 | 0.5375 | 0.5958 | -0.0583 |
 | 3 | 0.6333 | 0.6225 | +0.0108 |
 | mean | 0.5694 | 0.5585 | +0.0108 |
-0.569375 0.5585416666666666
 
 Unrounded: L1 = 0.569375, S11 = 0.5585416666666666. The paired difference over the four seeds is
 +0.0108 (standard error 0.0728). The seed spread is larger than S11's (sd 0.136 against 0.060);
