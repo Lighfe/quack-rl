@@ -31,8 +31,15 @@ Do not add `-q` to these test commands: `pyproject.toml` already sets `addopts =
 
 - Project skills go to `.agents/skills/<name>/SKILL.md`. `.claude/skills` is a directory with one symlink per skill, `.claude/skills/<name>` pointing to `../../.agents/skills/<name>`, added together with each skill.
 - `quack_rule_changes` (`.agents/skills/quack_rule_changes/SKILL.md`): load it when a game rule, a ruleset version, a colour or a shop item changes or is added. Not for RL training or notebook edits alone.
+- `rl-tutor` (`.agents/skills/rl-tutor/SKILL.md`): load it when the owner asks to go through, learn or be tutored on an RL topic or a `docs/learn/` doc. It runs in a main session with the owner. Not for training runs, evaluation runs or code changes.
 - The subagents come from the agent-graph-kit plugin. There is no `.claude/agents/` folder. The role files are in `docs/team/`.
 - When the owner asks for a Codex review, use the `codex-review` skill.
+
+## Learning work
+
+- A stage that adds or tests an RL method includes a learning task: an explainer in `docs/learn/` on the method and its decisions, gone through with the owner in a session with the `rl-tutor` skill.
+- A method that misses its bar gets a written conclusion of why: it fails here (with the cause, as far as known), or it does not fit this game, with the evidence (files, runs, numbers). Not a bare "we have it" or "it did not work".
+- The stage review of such a stage adds a short "What we learned" paragraph to its purpose check.
 
 ## Rules
 
