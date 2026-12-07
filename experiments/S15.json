@@ -1,0 +1,35 @@
+{
+  "id": "S15",
+  "kind": "ppo",
+  "baseline": "S11",
+  "changes": "reward win_margin (R2) instead of margin: 0.5 win + 0.5 margin/40 (clipped to [-1, 1]), a win/margin mix; does it help? Everything else as S11 (B2 start, gamma 0.99, the three presets, target_kl 0.03, seeds 0-3)",
+  "seeds": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "steps": 962560,
+  "opponents": [
+    {
+      "spec": "bot:topchip-draw20-pts6",
+      "weight": 1
+    },
+    {
+      "spec": "bot:spendmost-draw20-pts6",
+      "weight": 1
+    },
+    {
+      "spec": "bot:blackpurple-draw20-pts6",
+      "weight": 1
+    }
+  ],
+  "reward": "win_margin",
+  "hidden": 256,
+  "n_steps": 1024,
+  "batch_size": 64,
+  "target_kl": 0.03,
+  "checkpoint_every": 96256,
+  "init_from_bc": "data/experiments/B2/seed{seed}/model.pt",
+  "critic_warmup_steps": 51200
+}

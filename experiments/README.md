@@ -286,6 +286,92 @@ of an arm's score. Best arm: S11 (B2 start), also the one with the smallest seed
 difference +0.037, SE 0.040). Gradient steps: about 50,000 per seed for S9-S11 against 150,400
 for S3-S5, so the early stop and less training are not separated. The owner chose S11 for L1.
 
+## Screening 6: S12-S15
+
+Four PPO arms, each S11 (B2 start, reward `margin`, the three presets, `target_kl` 0.03, seeds
+0-3, 962,560 steps) with exactly one change (spec `docs/specs/2026-12-07-reward-and-gamma-arms.md`):
+
+| Arm | Change against `experiments/S11.json` | Question |
+|---|---|---|
+| S12 | `"gamma": 1.0` (S11 runs with SB3's 0.99) | Does gamma 1.0 do no harm? |
+| S13 | `"reward": "win_loss"` (R0) | Does plain win/loss work from the B2 start? |
+| S14 | `"reward": "margin_tanh"` (R1, tanh(m/15)) | Does a squashed margin help? |
+| S15 | `"reward": "win_margin"` (R2, 0.5 win + 0.5 margin/40) | Does a win/margin mix help? |
+
+The existing S11 run folders are the baseline; S11 is not run again. 4 seeds and one round: a
+small gain is not detectable at this size (owner's choice).
+
+Run it:
+
+```
+scripts/run_s12_s15.sh               # trial, then S12, S13, S14, S15
+scripts/run_s12_s15.sh --skip-trial  # the full runs only
+scripts/run_s12_s15.sh --resume      # passes --resume to the trial and the full runs
+```
+
+- First a trial of S12 with all 4 seeds and 8,192 steps to `/tmp/quack-trial-s12`, under
+  `PPO_MEM_MAX` (default 6G). If the peak memory of the whole trial run is above 85% of the cap,
+  the script stops before the full runs.
+- Then S12, S13, S14, S15 one after another to `data/experiments`, each under `PPO_MEM_MAX`. The
+  script stops at the first run that fails.
+- `data/experiments/run_s12_s15.log` gets one line at the start and one at the end of each run:
+  start, end, exit code, wall time, the peak RSS of the largest process and the peak memory of
+  the whole run (`memory.peak` of the systemd scope).
+- Time: at S11's 4-seed rate (240.1 steps per second per training) plus S11's final evaluation
+  (471 s), about 75 min per arm, about 5 h for all four.
+
+### Decision rule (written before the run)
+
+Committed together with the configs and the run script, before the first full run of S12-S15.
+
+- **Score.** As in screening 5: the mean greedy `win_rate` over the 4 seeds x the 3 presets in
+  `final_eval.csv` (mode `greedy`; the `bot:random` rows are not counted). S11: 0.5585 (per
+  seed 0.5175, 0.4983, 0.5958, 0.6225). The per-seed score is the mean over the 3 presets of
+  that seed. **Paired difference** of an arm: the mean over seeds 0-3 of (arm seed k score - S11
+  seed k score). **SE**: the sample standard deviation (n - 1) of the 4 per-seed differences
+  divided by 2.
+- **Decline (all arms).** The preset curve (mean greedy `win_rate` over seeds x presets in
+  `eval.csv`, `bot:random` rows not counted) at the last checkpoint (962,560) is not below the
+  one at the first checkpoint (96,256). An arm that fails it goes to the owner before its result
+  is used.
+- **R0 (S13) works** when both hold: its score is above the B2 start level, and it passes the
+  decline check. Otherwise R0 does not work from this start, and the record says which part
+  failed. S13 is also compared with S11 like the other arms. The B2 start level is the same score
+  on `data/experiments/B2/seed<k>/final_eval.csv`: **0.4587** (per seed 0.4317, 0.5133, 0.4267,
+  0.4633), computed with the snippet below.
+- **Against S11 (all arms).** "Clearly better" when the paired difference is above 2 SE; "clearly
+  worse" when it is below -2 SE; otherwise "no detectable difference".
+- **gamma (S12).** New PPO configs write `gamma` 1.0 unless S12 is clearly worse than S11 or fails
+  the decline check; then they write 0.99. The field default stays 0.99 either way, so old
+  configs keep their meaning.
+- **Also reported, not part of the rule:** the sampled win rate of each arm (`final_eval.csv`,
+  mode `sampled`, the 3 presets) against S11's; `explained_variance` over training (`ppo.csv`);
+  the gradient steps per seed; the per-seed scores, so a single seed that carries an arm is
+  visible.
+- The sense check of "Sense check after a screening" (below) is written with the result (#338).
+
+The score snippet (run from the repo root; it gives the B2 start level and S11's score above, and
+the arms' scores after the runs):
+
+```python
+import csv, statistics
+
+def score(run):
+    per_seed = []
+    for k in range(4):
+        rows = [r for r in csv.DictReader(open(f"data/experiments/{run}/seed{k}/final_eval.csv"))
+                if r["mode"] == "greedy" and r["opponent"] != "bot:random"]
+        assert len(rows) == 3
+        per_seed.append(statistics.mean(float(r["win_rate"]) for r in rows))
+    return statistics.mean(per_seed), per_seed
+
+for run in ("B2", "S11"):
+    mean, per_seed = score(run)
+    print(run, round(mean, 4), [round(x, 4) for x in per_seed])
+# B2 0.4587 [0.4317, 0.5133, 0.4267, 0.4633]
+# S11 0.5585 [0.5175, 0.4983, 0.5958, 0.6225]
+```
+
 ## Sense check after a screening
 
 After each screening, the engineer reads the learning curves and the PPO metrics, in the monitor

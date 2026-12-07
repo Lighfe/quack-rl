@@ -1,0 +1,35 @@
+{
+  "id": "S14",
+  "kind": "ppo",
+  "baseline": "S11",
+  "changes": "reward margin_tanh (R1) instead of margin: tanh(m/15) of the point margin m, a squashed margin; does it help? Everything else as S11 (B2 start, gamma 0.99, the three presets, target_kl 0.03, seeds 0-3)",
+  "seeds": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "steps": 962560,
+  "opponents": [
+    {
+      "spec": "bot:topchip-draw20-pts6",
+      "weight": 1
+    },
+    {
+      "spec": "bot:spendmost-draw20-pts6",
+      "weight": 1
+    },
+    {
+      "spec": "bot:blackpurple-draw20-pts6",
+      "weight": 1
+    }
+  ],
+  "reward": "margin_tanh",
+  "hidden": 256,
+  "n_steps": 1024,
+  "batch_size": 64,
+  "target_kl": 0.03,
+  "checkpoint_every": 96256,
+  "init_from_bc": "data/experiments/B2/seed{seed}/model.pt",
+  "critic_warmup_steps": 51200
+}

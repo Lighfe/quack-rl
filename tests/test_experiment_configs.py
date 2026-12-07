@@ -26,6 +26,10 @@ EXPECTED: dict[str, tuple[str | None, list[str] | None]] = {
     "S10": ("S4", ["seeds", "target_kl"]),
     "S11": ("S5", ["seeds", "target_kl"]),
     "L1": ("S11", ["steps", "checkpoint_every"]),
+    "S12": ("S11", ["gamma"]),
+    "S13": ("S11", ["reward"]),
+    "S14": ("S11", ["reward"]),
+    "S15": ("S11", ["reward"]),
     "B0": (None, None),
     "B1": ("B0", ["bc.label_smoothing"]),
     "B2": ("B0", ["bc.entropy_coef"]),
@@ -108,6 +112,31 @@ def test_bc_reruns_take_s7_update_settings_and_seed_3(name: str) -> None:
 def test_bc_configs_have_the_seeds_of_the_bc_reruns(name: str) -> None:
     """PPO seed k of S9-S11 starts from BC seed k, so every BC config has seed 3."""
     assert load_config(EXPERIMENTS / f"{name}.json").seeds == [0, 1, 2, 3]
+
+
+# Screening 6 (#337): S11 with one change each, S11's budget, seeds and update settings.
+SCREENING_6 = {
+    "S12": {"gamma": 1.0},
+    "S13": {"reward": "win_loss"},
+    "S14": {"reward": "margin_tanh"},
+    "S15": {"reward": "win_margin"},
+}
+
+
+@pytest.mark.parametrize("name", sorted(SCREENING_6))
+def test_screening_6_configs_keep_s11_budget(name: str) -> None:
+    config = load_config(EXPERIMENTS / f"{name}.json")
+    s11 = load_config(EXPERIMENTS / "S11.json")
+    assert config.steps == 962_560
+    assert config.checkpoint_every == 96_256
+    assert config.seeds == [0, 1, 2, 3]
+    assert config.init_from_bc == "data/experiments/B2/seed{seed}/model.pt"
+    assert config.critic_warmup_steps == 51_200
+    assert (config.n_steps, config.batch_size, config.target_kl) == (1024, 64, 0.03)
+    assert config.opponents == s11.opponents
+    for field, value in SCREENING_6[name].items():
+        assert getattr(config, field) == value
+    assert config.changes
 
 
 def test_long_run_budget() -> None:
