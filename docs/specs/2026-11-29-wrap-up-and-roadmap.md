@@ -198,6 +198,16 @@ Candidate topics (order and form decided when the milestone is designed):
 - Self-play and game-theoretic methods for two players (fictitious play, NFSP and kin).
 - Model-based RL: search with a learned part (#301, #297).
 - Reward design (#57, #84) and observation encodings (#175).
+- Strategy-level exploration (added 2026-12-07, from the tutor session on
+  `docs/learn/l1-ppo-from-bc.md`). PPO samples each decision on its own, so in the shop it
+  tries mixtures ("60% red, 40% green") and hardly ever a committed strategy ("always red").
+  If strategies pay off only when committed, the gradient may never point to any of them. Three
+  ideas the owner likes: a strategy-conditioned policy (a strategy variable drawn once per game
+  and fed to the policy, as AlphaStar conditioned on a build-order statistic z); parameter-space
+  noise (weights perturbed once per game, Plappert et al. 2018); a population or league of
+  agents pushed toward different strategies (AlphaStar's league, PSRO). Related: the explosion
+  choice is one deterministic rule in every rule bot, so BC copied it with no spread and PPO
+  rarely tries the other option. First measurement: per-phase entropy (#334).
 - Interpretability: what a model learned, as strategy and insight. Start from the literature
   (explainable RL surveys; concept probing as in the AlphaZero chess work; policy distillation
   into readable rules; feature attribution), not from a fixed list of things to look for (#302).

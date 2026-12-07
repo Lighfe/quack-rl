@@ -819,3 +819,70 @@ the committed evidence that speaks for or against it.
   DOI 10.1038/s41586-024-07711-7.
 - [R26] Evgenii Nikishin, Max Schwarzer, Pierluca D'Oro, Pierre-Luc Bacon, Aaron Courville
   (2022). The Primacy Bias in Deep Reinforcement Learning. arXiv:2205.07802.
+
+---
+
+## Session notes
+
+### Session 2026-12-07: sections 0-4 (stopped before section 5)
+
+**Conclusions**
+
+- L1 is S11 with 4.4x the budget, nothing else changed. `checkpoint_every` was doubled so the
+  decision rule can compare at 962,560.
+- In L1, `target_kl` does most of the braking (`epochs_run` about 3, `clip_fraction` about
+  0.04). The clip is a per-sample safety net.
+- B2's entropy bonus barely flattened BC (0.166 against B0's 0.164 after 10 epochs, `bc.csv`).
+  Only label smoothing (B1, 0.44) did, and S10 from it scored lower. L1's start was nearly as
+  sharp as plain BC.
+- The rule bots are not fully deterministic: they sample in the shop (temperature 0.6), and the
+  BC dataset mixes 18 settings. The draw/stop threshold BC learned is a blend of the draw limits
+  0/20/40.
+- One entropy number mixes phases. Draw/stop make up about 76% of dataset decisions
+  (`dataset-stats.json`), so the logged entropy is mostly drawing.
+- The explosion choice is structurally like a card choice: a one-off trade between two outcomes
+  (for example "add two chips vs. gain X points"). BC copied it as one deterministic rule.
+- Owner's guess: the L1 plateau most likely comes from the shop phase.
+- PPO's per-step sampling explores mixtures ("60% red / 40% green"), not committed strategies.
+- The critic sees only the state, not the action. A single advantage sample cannot separate luck
+  from choice; it averages out only over many samples.
+- gamma < 1 adds a bias toward fewer decisions per game: stopping earlier, and possibly buying
+  fewer, higher-value chips. lambda already does most of the variance reduction (horizon 17
+  against 20 decisions).
+- `MARGIN_SCALE` 40 is too high. Between presets the median margin is 7 and the p95 is 20 (bot
+  baseline tournament, `seats.parquet`). Owner's estimate for the expert-vs-novice gap: about 30.
+- We want an agent that plays to win. Winning by a small, steady lead is a real strategy (like
+  the chess analogy).
+- L1's sampled final win rate is 0.504 against 0.569 greedy (local `final_eval.csv`, three
+  presets, mean over seeds).
+
+**Open questions**
+
+- Is "zero training signal with win/loss" still true with a BC start? Probably not; arm R0 below
+  would test it.
+- How do similar games handle interference between phases in a shared network (actor and
+  critic)? Research this before building any check.
+- How well does the single critic value bag composition across phases?
+
+**Possible work** (the owner decides what becomes an issue)
+
+- Filed: #334, per-phase entropy of a PPO model (dataset states and own games). Added: the
+  "Strategy-level exploration" bullet in the Educational RL candidate topics of
+  `docs/specs/2026-11-29-wrap-up-and-roadmap.md`.
+- Gradient-interference check between phases (cosine similarity of the per-phase gradients),
+  after the research above.
+- Research: afterstate values and averaging over chance, to separate luck from choice.
+- An S11 + `ent_coef` 0.01 arm (test of plateau explanation 1).
+- An S11 + gamma 1.0 arm (needs `gamma` in `ExperimentConfig` first).
+- Reward arms against S11: R0 `win_loss`; R1 `tanh(m/15)`; R2 `0.5 * win + 0.5 * m/40`;
+  R3 `0.5 * win + 0.5 * tanh(m/15)`. Watch the sampled win rate and `explained_variance`.
+  Annealing comes later.
+
+**Doc errors found**
+
+- Section 9 says no sampled L1 win rates exist. They are in the local run folders, just not
+  committed.
+- Section 7 and plateau explanation 1 say the B2 start "was meant to be flat". It was not
+  flatter than B0 in practice; the doc could say so.
+
+**Next session:** continue at section 5 (the network and the observation).
