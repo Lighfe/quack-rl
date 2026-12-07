@@ -150,10 +150,12 @@ def _(runs):
         return frame.with_columns(pl.lit(group).alias("group"), pl.lit(f"seed{seed}").alias("seed"))
 
     def binned(frame):
-        """Mean of each block of k consecutive rows, so at most TRAIN_POINTS rows are left."""
+        """Mean of each block of k consecutive rows, so at most TRAIN_POINTS rows are left.
+        Always Float64, also when no rows are merged: a short live run next to a binned
+        baseline would otherwise give an Int64 `steps` column that `pl.concat` refuses."""
         k = -(-frame.height // TRAIN_POINTS)
         if k <= 1:
-            return frame
+            return frame.cast(pl.Float64)
         return (
             frame.with_row_index("_i")
             .group_by(pl.col("_i") // k, maintain_order=True)
