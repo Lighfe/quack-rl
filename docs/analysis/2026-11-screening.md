@@ -1450,7 +1450,15 @@ The training reward shows the same late rise on the objective S8 trains on: seed
 earlier (-0.60 to -0.21 in the ninth tenth). The PPO metrics fit the change: the stop still binds
 (logged KL of the last pass 0.025-0.029, as S7's 0.024-0.029), S8 runs more passes per update than
 S7 (5.60 / 3.76 / 3.49 against 3.81 / 2.84 / 2.69 by window) but on half as many updates, so it
-makes about two thirds of S7's gradient steps (26,368-30,032 against 42,176-43,424). Entropy falls
+makes about two thirds of S7's gradient steps (26,368-30,032 against 42,176-43,424). `epochs_run`
+falls over the run in both (S8 5.60 to 3.49, S7 3.81 to 2.69); a reading: early updates are small
+enough to take more passes before the KL stop, later ones reach it sooner. `clip_fraction` follows the same
+course as in S7 (S8 0.1513 / 0.0598 / 0.0604 against 0.1262 / 0.0590 / 0.0519 by window): it is
+higher in the first window, where S8 runs more passes per update (a reading: each later pass
+moves the policy further from the one that collected the data, so more samples hit the clip), and
+it falls to about 0.06 in the middle and
+last windows as the policy sharpens, close to S7's level. So the clipping does not point to a
+different kind of update in S8, only to more passes on a larger batch early on. Entropy falls
 as in S7 (0.5368 to 0.1423 against 0.4709 to 0.1348); `explained_variance` is higher in the
 middle (0.8688 against 0.7610), which fits a value target averaged over more games per update
 (15.5-18.2 against 8.5-8.8).
@@ -1461,8 +1469,11 @@ Things to say plainly:
   environment step is behind at every checkpoint by construction; S8's 2 of 10 says that it is
   slower per sample, not that it ends lower. Whether S8 would pass S7 with more steps was not
   tested.
-- **The score is a point on a rising curve.** All three seeds rise over the last two
-  checkpoints, so S8's 0.1464 is not a level the policy has reached.
+- **The score is a point on a rising curve.** The preset curve rises from 0.0300 at 770,048
+  to 0.1522 and 0.1600 at the last two checkpoints. Seeds 1 and 2 rise at both of the last two checkpoints
+  (seed 1: 0.0000, 0.1133, 0.1533; seed 2: 0.0133, 0.0833, 0.1367); seed 0 rises to 0.2600 at
+  866,304 and falls to 0.1900 at 962,560. With two of three seeds still rising at the end, S8's
+  0.1464 is not a level the policy has reached.
 - **Seed spread.** S8's three seeds end close together (0.1275-0.1642, largest share 37%), where
   S7's are 0.0133, 0.1033 and 0.3975 (77%). S8 was meant to make S7 steadier; at the end it is,
   but the evidence is the final evaluation only, since its curve is near zero before.
@@ -1482,7 +1493,13 @@ below). Their training reward shows the same: in
 S3 and S5 `mean_reward` falls from about -0.07 in the warmup window to -0.49 and -0.47 in the
 last window; in S9 and S11 it stays between -0.08 and -0.03 in all three windows. The logged KL
 of the last pass is 0.022-0.024 against S3-S5's 0.10-0.13, and `clip_fraction` 0.044-0.063
-against 0.15-0.17, so the updates are much smaller. `explained_variance` rises from the warmup
+against 0.15-0.17, so the updates are much smaller. `epochs_run` shows where that comes from:
+10.00 in the warmup window for all three arms (value-only passes, the policy is frozen, the stop
+does not apply), then 3.21 / 3.61 / 2.75 (S9 / S10 / S11) in the middle window and 3.41 / 3.15 /
+3.32 in the last, so the KL stop ends each policy update after about three of the ten allowed
+passes. S3-S5 have no `epochs_run` column and ran all ten passes on every update. The stop binds
+through the whole run, not only early, and it is the reason for the third of the gradient steps
+(below). `explained_variance` rises from the warmup
 (0.43-0.46) to 0.74-0.78 at the end, as for S3-S5 (0.71-0.73). Entropy falls from 0.166 to about
 0.10-0.11 in S9 and S11. What PPO adds over the BC start is small: +0.0998 for S11, +0.0456 for
 S9, -0.0146 for S10 (the means over seeds 0-3; the start levels are measured on other deals with
