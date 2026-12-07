@@ -285,6 +285,7 @@ of an arm's score. Best arm: S11 (B2 start), also the one with the smallest seed
 0.060) and the largest gain over its BC start (+0.100). S11 over S9 is not clear (paired
 difference +0.037, SE 0.040). Gradient steps: about 50,000 per seed for S9-S11 against 150,400
 for S3-S5, so the early stop and less training are not separated. The owner chose S11 for L1.
+
 Run data, tables and sense checks of S8 and S9-S11: part 5 of `docs/analysis/2026-11-screening.md`.
 
 ## Screening 6: S12-S15
