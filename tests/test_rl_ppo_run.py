@@ -188,6 +188,50 @@ def test_fresh_run_on_existing_config_raises_and_changes_nothing(tmp_path):
     assert (tmp_path / "config.json").read_text() == "{}"
 
 
+def _stored_folder(out, config: ExperimentConfig, seed: int = 0, *, done: bool = False):
+    """A tiny run folder: the `config.json` a run of `config` writes, and `done.json` if `done`."""
+    out.mkdir(parents=True, exist_ok=True)
+    stored = {"config": config.model_dump(mode="json"), "seed": seed, "steps": config.steps}
+    (out / "config.json").write_text(json.dumps(stored, indent=2) + "\n")
+    if done:
+        (out / "done.json").write_text("{}\n")
+    return out
+
+
+def test_resume_with_another_id_raises(tmp_path):
+    out = _stored_folder(tmp_path / "run", p0(id="L"))
+    with pytest.raises(ResumeError, match=r"differs from config.json in \['id'\]"):
+        run_ppo_seed(p0(id="L1"), 0, out, resume=True)
+    assert sorted(p.name for p in out.iterdir()) == ["config.json"]
+
+
+def test_resume_of_a_finished_folder_with_another_id_raises(tmp_path):
+    out = _stored_folder(tmp_path / "run", p0(id="L"), done=True)
+    with pytest.raises(ResumeError, match="'id'"):
+        run_ppo_seed(p0(id="L1"), 0, out, resume=True)
+
+
+def test_resume_with_another_id_names_id_among_other_problems(tmp_path):
+    out = _stored_folder(tmp_path / "run", p0(id="L"))
+    with pytest.raises(ResumeError) as caught:
+        run_ppo_seed(p0(id="L1", reward="margin"), 1, out, resume=True)
+    message = str(caught.value)
+    assert "'id'" in message and "'reward'" in message and "'seed'" in message
+
+
+def test_resume_of_a_finished_folder_with_the_same_id_is_accepted(tmp_path):
+    out = _stored_folder(tmp_path / "run", p0(), done=True)
+    assert run_ppo_seed(p0(), 0, out, resume=True) == out
+
+
+def test_resume_that_differs_only_in_baseline_and_changes_is_accepted(tmp_path):
+    out = _stored_folder(tmp_path / "run", p0(), done=True)
+    other = p0(baseline="B2", changes="another description")
+    assert run_ppo_seed(other, 0, out, resume=True) == out
+    assert run_ppo_seed(p0(baseline="B2"), 0, out, resume=True) == out
+    assert run_ppo_seed(p0(changes="only the text"), 0, out, resume=True) == out
+
+
 # --- training ----------------------------------------------------------------------------------
 
 

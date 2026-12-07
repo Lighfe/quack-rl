@@ -254,6 +254,8 @@ def _save_checkpoint(model: Any, out: Path, steps: int) -> Path:
 
 def _resume_problems(stored: dict[str, Any], config: ExperimentConfig, seed: int, steps: int):
     names = config_diff(ExperimentConfig.model_validate(stored["config"]), config)
+    if stored["config"].get("id") != config.id:
+        names.append("id")
     if stored.get("seed") != seed:
         names.append("seed")
     if stored.get("steps") != steps:
@@ -278,8 +280,9 @@ def run_ppo_seed(
     so a rollout is `n_steps` moves). `checkpoint_every=None` means only the final checkpoint.
 
     `resume=False` raises FileExistsError when `out` already has a `config.json`. `resume=True`
-    raises `ResumeError` naming each differing setting when the config, the seed or the budget
-    differs from `config.json`; with `done.json` present it returns without training; otherwise it
+    raises `ResumeError` naming each differing setting when the config (its `id` included, but
+    not `baseline` or `changes`), the seed or the budget differs from `config.json`, also when
+    `done.json` is present; with `done.json` present it returns without training; otherwise it
     loads the newest complete checkpoint (none: from step 0), drops the `ppo.csv` rows past its
     step (and with `save_games` the `games.jsonl` lines past it and a broken last line) and trains
     up to the budget. Raises ValueError before any file is written on an unknown
