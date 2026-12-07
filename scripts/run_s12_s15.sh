@@ -16,9 +16,9 @@
 # (the cap is for the whole run, all its processes together); LOG (default
 # data/experiments/run_s12_s15.log).
 #
-# The log gets one line per run: name, start and end (UTC), exit code, wall time, peak RSS of
-# the largest process (/usr/bin/time -v) and the peak memory of the whole run (memory.peak of
-# its scope, read every 5 s).
+# The log gets one line per run, written when the run ends: name, start and end (UTC), exit
+# code, wall time, peak RSS of the largest process (/usr/bin/time -v), the peak memory of the
+# whole run (memory.peak of its scope, read every 5 s), git commit, MemoryMax and arguments.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -73,8 +73,11 @@ run_one() {
     local timefile peakfile start end code peak wall scope_peak poller
     timefile=$(mktemp)
     peakfile=$(mktemp)
+    local head
+    head=$(git rev-parse --short HEAD)
     start=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-    log "$name: start $start, git $(git rev-parse --short HEAD), MemoryMax $cap, args: $*"
+    # Progress on the terminal only; the log gets the one line per run after the run.
+    echo "$name: started $start, git $head, MemoryMax $cap, args: $*"
     poll_peak "$unit" "$peakfile" &
     poller=$!
     set +e
@@ -93,8 +96,9 @@ run_one() {
     LAST_SCOPE_PEAK=$scope_peak
     local scope_text=unknown
     [ -n "$scope_peak" ] && scope_text="$((scope_peak / 1024)) kB"
-    log "$name: end $end, exit code $code, wall ${wall:-unknown}," \
-        "peak RSS (largest process) ${peak:-unknown} kB, peak memory (whole run) $scope_text"
+    log "$name: start $start, end $end, exit code $code, wall ${wall:-unknown}," \
+        "peak RSS (largest process) ${peak:-unknown} kB, peak memory (whole run) $scope_text," \
+        "git $head, MemoryMax $cap, args: $*"
     if [ "$code" -ne 0 ]; then
         log "$name failed (exit code $code); stopping"
         exit "$code"

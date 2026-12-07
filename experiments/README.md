@@ -314,9 +314,10 @@ scripts/run_s12_s15.sh --resume      # passes --resume to the trial and the full
   the script stops before the full runs.
 - Then S12, S13, S14, S15 one after another to `data/experiments`, each under `PPO_MEM_MAX`. The
   script stops at the first run that fails.
-- `data/experiments/run_s12_s15.log` gets one line at the start and one at the end of each run:
-  start, end, exit code, wall time, the peak RSS of the largest process and the peak memory of
-  the whole run (`memory.peak` of the systemd scope).
+- `data/experiments/run_s12_s15.log` gets one line per run, written when the run ends: start,
+  end, exit code, wall time, the peak RSS of the largest process and the peak memory of the
+  whole run (`memory.peak` of the systemd scope). The start goes to the terminal only. The runs
+  of 2026-12-07 used the first version of the script, which wrote a start line and an end line.
 - Time: at S11's 4-seed rate (240.1 steps per second per training) plus S11's final evaluation
   (471 s), about 75 min per arm, about 5 h for all four.
 
