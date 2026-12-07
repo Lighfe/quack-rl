@@ -3,7 +3,8 @@
 Stage: #309. Spec: `docs/specs/2026-11-09-screening-and-bc-start.md` ("Choice rules", "The
 screening record"). Part 1 is the screening of S0, S1 and S2 and the choice of X. Part 2 (S3-S5
 and the long run) is #314. The full report is #298. Part 3 (#318) states the shortcomings of
-the stage.
+the stage. Part 5 (#332) records screenings 4 and 5 (S8, and S9-S11), written
+after L1.
 
 The run folders are in `data/experiments/` (git-ignored, not committed); the rows below are
 copied from them.
@@ -1024,6 +1025,669 @@ S7 looks better than S1; S6 does not. This is a suggestion, not the result of a 
   unchanged and fewer passes (`n_epochs` 3 instead of 10, without `target_kl`) to test the
   reuse reading above. S7's setting with a BC start (as S5) was not tried. All of these are
   outside this issue.
+
+## Part 5: Screenings 4 and 5 (S8, and S9-S11)
+
+Issue: #332. Written on 2026-12-07, after the runs and after L1 (part 6), from the run folders and
+the two logs; no new run was made. The decision rules were committed with the configs, before the
+runs: "Screening 4: S8" and "Screening 5: S9, S10, S11" in `experiments/README.md`
+("Decision rule (written before the run)"). The results were first written only as the README
+"**Result**" lines; this part adds the run data, the tables and the sense checks.
+
+| id | baseline | change | seeds | `init_from_bc` | reward | `n_steps` | `batch_size` | `target_kl` | checkpoints |
+|---|---|---|---|---|---|---|---|---|---|
+| S7 | S1 | (reference, part 4) | 0-2 | - | `win_loss` | 1,024 | 64 | 0.03 | 10 |
+| S8 | S7 | rollout of 2,048 at 16 minibatches per pass | 0-2 | - | `win_loss` | 2,048 | 128 | 0.03 | 10 |
+| S9 | S3 | `target_kl` 0.03, seed 3 | 0-3 | B0 | `margin` | 1,024 | 64 | 0.03 | 10 |
+| S10 | S4 | `target_kl` 0.03, seed 3 | 0-3 | B1 | `margin` | 1,024 | 64 | 0.03 | 10 |
+| S11 | S5 | `target_kl` 0.03, seed 3 | 0-3 | B2 | `margin` | 1,024 | 64 | 0.03 | 10 |
+
+- S8 has S7's seven training opponents and starts from scratch; seeds 0-2 are paired with S7's.
+- S9, S10 and S11 are S3, S4 and S5 (the three presets as opponents, critic warmup 51,200 steps)
+  with the early stop of S7 and a fourth seed. Seeds 0-2 are paired with S3-S5; PPO seed k starts
+  from BC seed k. B0 is plain BC, B1 adds label smoothing 0.1, B2 an entropy bonus 0.01
+  (`experiments/B*.json`). S3-S5 have seeds 0-2 only, so every comparison with them uses seeds
+  0-2.
+- All arms have `steps` 962,560 and `checkpoint_every` 96,256 (10 checkpoints).
+
+### Commands
+
+S8 (trial of seed 0 with 8,192 steps to `/tmp/quack-trial-s8`, then the full run):
+
+```
+scripts/run_s8.sh
+```
+
+The script runs `uv run --group rl python scripts/run_experiment.py --config experiments/S8.json
+--out data/experiments --threads 1` (the trial with `--out /tmp/quack-trial-s8 --seeds 0 --steps
+8192`) under `systemd-run --user --scope -p MemoryMax=4G -p MemorySwapMax=0 /usr/bin/time -v`.
+
+S9-S11 (BC seed 3 of B0, B1, B2, a trial of S9 with all 4 seeds and 8,192 steps to
+`/tmp/quack-trial-s9`, then S9, S10, S11):
+
+```
+scripts/run_s9_s11.sh
+```
+
+The script runs `run_experiment.py --config experiments/B<i>.json --out data/experiments --seeds 3
+--threads 1` under `MemoryMax=8G`, then `run_experiment.py --config experiments/S<n>.json --out
+data/experiments --threads 1` under `MemoryMax=6G` (the trial with `--out /tmp/quack-trial-s9
+--steps 8192`), each in `systemd-run --user --scope ... /usr/bin/time -v`.
+
+### Run data
+
+From `data/experiments/run_s8.log` and `data/experiments/run_s9_s11.log` (start and end UTC; peak
+RSS is the largest single process; peak memory is the `memory.peak` of the whole scope, logged by
+`run_s9_s11.sh` only):
+
+| run | start | end | wall time | exit code | peak RSS (kB) | peak memory (kB) | cap | `--resume` |
+|---|---|---|---|---|---|---|---|---|
+| S8 trial (seed 0, 8,192 steps) | 2026-11-11T16:23:54Z | 2026-11-11T16:27:58Z | 4:04.01 | 0 | 817,420 | - | 4G | no |
+| S8 | 2026-11-11T16:27:58Z | 2026-11-11T17:25:45Z | 57:46.63 | 0 | 855,528 | - | 4G | no |
+| B0 seed 3 | 2026-11-12T07:44:36Z | 2026-11-12T07:55:08Z | 10:32.60 | 0 | 3,167,456 | 6,195,864 | 8G | no |
+| B1 seed 3 | 2026-11-12T07:55:08Z | 2026-11-12T08:04:38Z | 9:29.52 | 0 | 3,177,636 | 3,253,192 | 8G | no |
+| B2 seed 3 | 2026-11-12T08:04:38Z | 2026-11-12T08:15:19Z | 10:41.01 | 0 | 3,178,852 | 3,255,236 | 8G | no |
+| S9 trial (seeds 0-3, 8,192 steps) | 2026-11-12T08:15:19Z | 2026-11-12T08:24:07Z | 8:47.50 | 0 | 824,564 | 1,811,908 | 6G | no |
+| S9 | 2026-11-12T08:24:07Z | 2026-11-12T09:34:39Z | 1:10:32 | 0 | 827,936 | 3,752,164 | 6G | no |
+| S10 | 2026-11-12T09:34:39Z | 2026-11-12T10:46:55Z | 1:12:15 | 0 | 834,408 | 3,755,144 | 6G | no |
+| S11 | 2026-11-12T10:46:55Z | 2026-11-12T11:57:32Z | 1:10:36 | 0 | 832,364 | 3,760,904 | 6G | no |
+
+The log of S8 names commit `3acd93c` (committed 2026-11-11T16:18:46Z, with `experiments/S8.json`,
+the run script and the decision rule), the log of S9-S11 names `0351b76` (committed
+2026-11-11T22:13:23Z, with the configs, BC seed 3 and the run script); both before the first run
+of their screening.
+
+Per seed (`done.json` and `config.json`):
+
+| experiment | seed | `steps` in `done.json` | `train_seconds` | `git_commit` |
+|---|---|---|---|---|
+| S8 | 0 | 962,560 | 3006.598 | `3acd93c` |
+| S8 | 1 | 962,560 | 3016.591 | `3acd93c` |
+| S8 | 2 | 962,560 | 2916.638 | `3acd93c` |
+| S9 | 0 | 962,560 | 3675.465 | `0351b76` |
+| S9 | 1 | 962,560 | 3768.787 | `0351b76` |
+| S9 | 2 | 962,560 | 3693.537 | `0351b76` |
+| S9 | 3 | 962,560 | 3747.205 | `0351b76` |
+| S10 | 0 | 962,560 | 3708.708 | `0351b76` |
+| S10 | 1 | 962,560 | 3839.929 | `0351b76` |
+| S10 | 2 | 962,560 | 3866.48 | `0351b76` |
+| S10 | 3 | 962,560 | 3815.724 | `0351b76` |
+| S11 | 0 | 962,560 | 3620.042 | `0351b76` |
+| S11 | 1 | 962,560 | 3765.534 | `0351b76` |
+| S11 | 2 | 962,560 | 3742.995 | `0351b76` |
+| S11 | 3 | 962,560 | 3588.666 | `0351b76` |
+
+sha256 of the `final_eval.csv` files:
+
+| file | sha256 |
+|---|---|
+| `data/experiments/S8/seed0/final_eval.csv` | `650faf0b50637f856fa24d73e73170adc604caf0245dc08be275118eb83cf288` |
+| `data/experiments/S8/seed1/final_eval.csv` | `6223e0abe38fcfdeb282f01dfb5adf479bdb8b245aa7b783bf3937ae8f17b20e` |
+| `data/experiments/S8/seed2/final_eval.csv` | `744a2335a80318034fb2686ebc3583f977397f9fd96fa6836327a95daeb9b39b` |
+| `data/experiments/S9/seed0/final_eval.csv` | `786f4b4ab340d57a1deb50e99da493d08f9885994c2b7fa6e6d247989b1db561` |
+| `data/experiments/S9/seed1/final_eval.csv` | `a5cb47376a2ed43cb76b4f2b791b0bf3bd8a02951fd73eecce1ce9042848b340` |
+| `data/experiments/S9/seed2/final_eval.csv` | `a78f310386516e0ad163a1e9430e02214887e320cb48bd6257f943d717b8baf8` |
+| `data/experiments/S9/seed3/final_eval.csv` | `157748b0ba08156f42a0c01b18f41ab6184b8fca2828c5f16ebfa56f15b6ff41` |
+| `data/experiments/S10/seed0/final_eval.csv` | `34c76e177e32e76e6579e7e844f7fd4eba97f9cdeb5bc64fcd472e43d87f62ab` |
+| `data/experiments/S10/seed1/final_eval.csv` | `003a80efbfc03335201c1d8f5db1798f353b08cc4e2dd746183aae4e6396f9c6` |
+| `data/experiments/S10/seed2/final_eval.csv` | `c6e141fb0b6dd1de81135e94dba79e51a8f38c6dde757e7efca55614901a8299` |
+| `data/experiments/S10/seed3/final_eval.csv` | `8d5a7605d7137eefaf5723a09b0bc0e1b66d894c644f4f01d8fc3a31dca3c00b` |
+| `data/experiments/S11/seed0/final_eval.csv` | `93ea1b6f560429671cb2fabbb7c3c6a7295ab9f00b57e28df9a1ff490b21a9a6` |
+| `data/experiments/S11/seed1/final_eval.csv` | `529d3c9f23b7b02cf1bdd672b2e8875e49c38bf8872411eec4c4cb92d88cab2d` |
+| `data/experiments/S11/seed2/final_eval.csv` | `0b840465afcb30d1698f1c1240b28c9323c23e454176d104011954c2e6c6b436` |
+| `data/experiments/S11/seed3/final_eval.csv` | `171ebc53a31c8acc9e99a34969968b51774572e23f36443b5cf74f1cf93a6140` |
+
+### Final tables
+
+The `greedy` rows of each `final_eval.csv` (the last checkpoint, 962,560; 200 games per
+opponent), copied unchanged (`seed` added from the folder name). The score uses the rows against
+the three presets; the `bot:random` rows are reported, not scored.
+
+#### S8
+
+| seed | step | opponent | mode | games | wins | draws | losses | win_rate | ci_low | ci_high |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 0 | 962560 | bot:topchip-draw20-pts6 | greedy | 200 | 29 | 6 | 165 | 0.16 | 0.1156741203158702 | 0.21714070162067106 |
+| 0 | 962560 | bot:spendmost-draw20-pts6 | greedy | 200 | 31 | 7 | 162 | 0.1725 | 0.1264402043585741 | 0.23090348441853545 |
+| 0 | 962560 | bot:blackpurple-draw20-pts6 | greedy | 200 | 28 | 8 | 164 | 0.16 | 0.1156741203158702 | 0.21714070162067106 |
+| 0 | 962560 | bot:random | greedy | 200 | 200 | 0 | 0 | 1.0 | 0.9811546736227335 | 1.0 |
+| 1 | 962560 | bot:topchip-draw20-pts6 | greedy | 200 | 24 | 6 | 170 | 0.135 | 0.09446570454787906 | 0.18929138370752552 |
+| 1 | 962560 | bot:spendmost-draw20-pts6 | greedy | 200 | 24 | 5 | 171 | 0.1325 | 0.09237125047890243 | 0.1864800644083885 |
+| 1 | 962560 | bot:blackpurple-draw20-pts6 | greedy | 200 | 19 | 8 | 173 | 0.115 | 0.07786373232561955 | 0.16664716898487572 |
+| 1 | 962560 | bot:random | greedy | 200 | 200 | 0 | 0 | 1.0 | 0.9811546736227335 | 1.0 |
+| 2 | 962560 | bot:topchip-draw20-pts6 | greedy | 200 | 33 | 6 | 161 | 0.18 | 0.13294625859420173 | 0.23911475028724882 |
+| 2 | 962560 | bot:spendmost-draw20-pts6 | greedy | 200 | 29 | 8 | 163 | 0.165 | 0.11996855328217307 | 0.2226578153905955 |
+| 2 | 962560 | bot:blackpurple-draw20-pts6 | greedy | 200 | 16 | 7 | 177 | 0.0975 | 0.06366294477047922 | 0.14650754296322038 |
+| 2 | 962560 | bot:random | greedy | 200 | 200 | 0 | 0 | 1.0 | 0.9811546736227335 | 1.0 |
+
+#### S9
+
+| seed | step | opponent | mode | games | wins | draws | losses | win_rate | ci_low | ci_high |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 0 | 962560 | bot:topchip-draw20-pts6 | greedy | 200 | 66 | 5 | 129 | 0.3425 | 0.2802557201068737 | 0.4106805577019653 |
+| 0 | 962560 | bot:spendmost-draw20-pts6 | greedy | 200 | 74 | 15 | 111 | 0.4075 | 0.34176634487336627 | 0.47672004050642797 |
+| 0 | 962560 | bot:blackpurple-draw20-pts6 | greedy | 200 | 65 | 7 | 128 | 0.3425 | 0.2802557201068737 | 0.4106805577019653 |
+| 0 | 962560 | bot:random | greedy | 200 | 200 | 0 | 0 | 1.0 | 0.9811546736227335 | 1.0 |
+| 1 | 962560 | bot:topchip-draw20-pts6 | greedy | 200 | 98 | 6 | 96 | 0.505 | 0.43627000033527485 | 0.5735415464009526 |
+| 1 | 962560 | bot:spendmost-draw20-pts6 | greedy | 200 | 88 | 7 | 105 | 0.4575 | 0.3899055046923899 | 0.5266963480496778 |
+| 1 | 962560 | bot:blackpurple-draw20-pts6 | greedy | 200 | 84 | 12 | 104 | 0.45 | 0.3826406840224836 | 0.5192438486152432 |
+| 1 | 962560 | bot:random | greedy | 200 | 200 | 0 | 0 | 1.0 | 0.9811546736227335 | 1.0 |
+| 2 | 962560 | bot:topchip-draw20-pts6 | greedy | 200 | 133 | 6 | 61 | 0.68 | 0.6124810156588646 | 0.7407346668453195 |
+| 2 | 962560 | bot:spendmost-draw20-pts6 | greedy | 200 | 118 | 9 | 73 | 0.6125 | 0.5434671572052228 | 0.6772926443598923 |
+| 2 | 962560 | bot:blackpurple-draw20-pts6 | greedy | 200 | 110 | 10 | 80 | 0.575 | 0.5057093264785485 | 0.6414638745648614 |
+| 2 | 962560 | bot:random | greedy | 200 | 200 | 0 | 0 | 1.0 | 0.9811546736227335 | 1.0 |
+| 3 | 962560 | bot:topchip-draw20-pts6 | greedy | 200 | 118 | 8 | 74 | 0.61 | 0.5409374595716976 | 0.6749165686253038 |
+| 3 | 962560 | bot:spendmost-draw20-pts6 | greedy | 200 | 131 | 6 | 63 | 0.67 | 0.602166847737769 | 0.7314257412939605 |
+| 3 | 962560 | bot:blackpurple-draw20-pts6 | greedy | 200 | 120 | 4 | 76 | 0.61 | 0.5409374595716976 | 0.6749165686253038 |
+| 3 | 962560 | bot:random | greedy | 200 | 200 | 0 | 0 | 1.0 | 0.9811546736227335 | 1.0 |
+
+#### S10
+
+| seed | step | opponent | mode | games | wins | draws | losses | win_rate | ci_low | ci_high |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 0 | 962560 | bot:topchip-draw20-pts6 | greedy | 200 | 139 | 8 | 53 | 0.715 | 0.6488465397039482 | 0.7730499699538271 |
+| 0 | 962560 | bot:spendmost-draw20-pts6 | greedy | 200 | 132 | 8 | 60 | 0.68 | 0.6124810156588646 | 0.7407346668453195 |
+| 0 | 962560 | bot:blackpurple-draw20-pts6 | greedy | 200 | 140 | 5 | 55 | 0.7125 | 0.6462347513683433 | 0.7707559849213184 |
+| 0 | 962560 | bot:random | greedy | 200 | 200 | 0 | 0 | 1.0 | 0.9811546736227335 | 1.0 |
+| 1 | 962560 | bot:topchip-draw20-pts6 | greedy | 200 | 95 | 8 | 97 | 0.495 | 0.4264584535990475 | 0.5637299996647251 |
+| 1 | 962560 | bot:spendmost-draw20-pts6 | greedy | 200 | 95 | 5 | 100 | 0.4875 | 0.4191174749151725 | 0.5563536582442592 |
+| 1 | 962560 | bot:blackpurple-draw20-pts6 | greedy | 200 | 56 | 8 | 136 | 0.3 | 0.24074744682371402 | 0.36679068372719265 |
+| 1 | 962560 | bot:random | greedy | 200 | 200 | 0 | 0 | 1.0 | 0.9811546736227335 | 1.0 |
+| 2 | 962560 | bot:topchip-draw20-pts6 | greedy | 200 | 51 | 8 | 141 | 0.275 | 0.21779700329307355 | 0.34068339357669647 |
+| 2 | 962560 | bot:spendmost-draw20-pts6 | greedy | 200 | 47 | 9 | 144 | 0.2575 | 0.2018703783280241 | 0.3222696049649502 |
+| 2 | 962560 | bot:blackpurple-draw20-pts6 | greedy | 200 | 46 | 6 | 148 | 0.245 | 0.1905686808903718 | 0.30904243556203415 |
+| 2 | 962560 | bot:random | greedy | 200 | 200 | 0 | 0 | 1.0 | 0.9811546736227335 | 1.0 |
+| 3 | 962560 | bot:topchip-draw20-pts6 | greedy | 200 | 59 | 10 | 131 | 0.32 | 0.25926533315468053 | 0.38751898434113546 |
+| 3 | 962560 | bot:spendmost-draw20-pts6 | greedy | 200 | 53 | 6 | 141 | 0.28 | 0.22236889773949026 | 0.3459230458665071 |
+| 3 | 962560 | bot:blackpurple-draw20-pts6 | greedy | 200 | 51 | 10 | 139 | 0.28 | 0.22236889773949026 | 0.3459230458665071 |
+| 3 | 962560 | bot:random | greedy | 200 | 200 | 0 | 0 | 1.0 | 0.9811546736227335 | 1.0 |
+
+#### S11
+
+| seed | step | opponent | mode | games | wins | draws | losses | win_rate | ci_low | ci_high |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 0 | 962560 | bot:topchip-draw20-pts6 | greedy | 200 | 108 | 6 | 86 | 0.555 | 0.4857330241280342 | 0.6221939899704665 |
+| 0 | 962560 | bot:spendmost-draw20-pts6 | greedy | 200 | 101 | 7 | 92 | 0.5225 | 0.45350506109700184 | 0.5906468992160211 |
+| 0 | 962560 | bot:blackpurple-draw20-pts6 | greedy | 200 | 90 | 10 | 100 | 0.475 | 0.4069162264657108 | 0.5440260398531525 |
+| 0 | 962560 | bot:random | greedy | 200 | 200 | 0 | 0 | 1.0 | 0.9811546736227335 | 1.0 |
+| 1 | 962560 | bot:topchip-draw20-pts6 | greedy | 200 | 103 | 4 | 93 | 0.525 | 0.4559739601468475 | 0.5930837735342891 |
+| 1 | 962560 | bot:spendmost-draw20-pts6 | greedy | 200 | 100 | 6 | 94 | 0.515 | 0.44610849192745716 | 0.5833261482812249 |
+| 1 | 962560 | bot:blackpurple-draw20-pts6 | greedy | 200 | 84 | 14 | 102 | 0.455 | 0.387482193098835 | 0.524213886275119 |
+| 1 | 962560 | bot:random | greedy | 200 | 200 | 0 | 0 | 1.0 | 0.9811546736227335 | 1.0 |
+| 2 | 962560 | bot:topchip-draw20-pts6 | greedy | 200 | 106 | 10 | 84 | 0.555 | 0.4857330241280342 | 0.6221939899704665 |
+| 2 | 962560 | bot:spendmost-draw20-pts6 | greedy | 200 | 126 | 8 | 66 | 0.65 | 0.5816346433604008 | 0.7127117587264192 |
+| 2 | 962560 | bot:blackpurple-draw20-pts6 | greedy | 200 | 112 | 9 | 79 | 0.5825 | 0.5132290674857779 | 0.6486614536619731 |
+| 2 | 962560 | bot:random | greedy | 200 | 200 | 0 | 0 | 1.0 | 0.9811546736227335 | 1.0 |
+| 3 | 962560 | bot:topchip-draw20-pts6 | greedy | 200 | 129 | 3 | 68 | 0.6525 | 0.5841942961846276 | 0.715057879270306 |
+| 3 | 962560 | bot:spendmost-draw20-pts6 | greedy | 200 | 115 | 8 | 77 | 0.595 | 0.525797100813387 | 0.6606222871749323 |
+| 3 | 962560 | bot:blackpurple-draw20-pts6 | greedy | 200 | 122 | 4 | 74 | 0.62 | 0.5510671801561923 | 0.6844099415132637 |
+| 3 | 962560 | bot:random | greedy | 200 | 200 | 0 | 0 | 1.0 | 0.9811546736227335 | 1.0 |
+
+### Scores
+
+Score = mean of `win_rate` over the `greedy` rows of `final_eval.csv` against the three presets
+(seeds x 3 presets), as in parts 1 and 4. A seed's score is the mean over its 3 preset rows. The
+BC start level of a seed is the same score on `data/experiments/B<i>/seed<k>/final_eval.csv`. S7
+and S3-S5 are the reference rows of parts 4 and 2 (seeds 0-2 only).
+
+| experiment | seed 0 | seed 1 | seed 2 | seed 3 | score seeds 0-2 | score seeds 0-3 |
+|---|---|---|---|---|---|---|
+| S7 (reference, part 4) | 0.0133 | 0.1033 | 0.3975 | - | 0.1714 | - |
+| S8 | 0.1642 | 0.1275 | 0.1475 | - | 0.1464 | - |
+| S3 (reference, part 2) | - | - | - | - | 0.0239 | - |
+| S4 (reference, part 2) | - | - | - | - | 0.0314 | - |
+| S5 (reference, part 2) | - | - | - | - | 0.0517 | - |
+| B0 (start of S9) | 0.4517 | 0.5408 | 0.4325 | 0.4800 | - | 0.4763 |
+| B1 (start of S10) | 0.3967 | 0.4725 | 0.4525 | 0.4192 | - | 0.4352 |
+| B2 (start of S11) | 0.4317 | 0.5133 | 0.4267 | 0.4633 | - | 0.4587 |
+| S9 | 0.3642 | 0.4708 | 0.6225 | 0.6300 | 0.4858 | 0.5219 |
+| S10 | 0.7025 | 0.4275 | 0.2592 | 0.2933 | 0.4631 | 0.4206 |
+| S11 | 0.5175 | 0.4983 | 0.5958 | 0.6225 | 0.5372 | 0.5585 |
+
+Unrounded: S7 = 0.1713888888888889, S8 = 0.14638888888888887, S9 = 0.5218750000000001, S10 =
+0.420625, S11 = 0.5585416666666666 (seeds 0-3).
+
+| arm | sd of the 4 seed scores | largest seed share | BC start (mean, seeds 0-3) | gain over BC start |
+|---|---|---|---|---|
+| S9 | 0.1282 | 30.2% (seed 3) | 0.4763 | +0.0456 |
+| S10 | 0.2015 | 41.8% (seed 0) | 0.4352 | -0.0146 |
+| S11 | 0.0600 | 27.9% (seed 3) | 0.4587 | +0.0998 |
+
+S11 minus S9, paired over seeds 0-3: +0.1533, +0.0275, -0.0267, -0.0075; mean +0.0367, standard
+error 0.0405 (sd of the four differences / 2).
+
+These are the numbers of the README "**Result**" lines: S8 0.1464 (S7 0.1714), S9 0.522, S10
+0.421, S11 0.559, S10's decline 0.473 to 0.372 (see below), S11 sd 0.060 and gain +0.100, S11
+minus S9 +0.037 (SE 0.040). No number differs.
+
+### Learning curves
+
+Per checkpoint `step` of `eval.csv`: the mean of `win_rate` over the `greedy` rows against the
+three presets (seeds x 3 presets, 50 games each). S7 and S3-S5 are the reference columns of parts
+4 and 2.
+
+S8 next to S7 (seeds 0-2):
+
+| step | S7 | S8 |
+|---|---|---|
+| 96,256 | 0.0600 | 0.0244 |
+| 192,512 | 0.0422 | 0.0289 |
+| 288,768 | 0.1344 | 0.0156 |
+| 385,024 | 0.1533 | 0.0100 |
+| 481,280 | 0.2267 | 0.0411 |
+| 577,536 | 0.0389 | 0.0500 |
+| 673,792 | 0.0867 | 0.0667 |
+| 770,048 | 0.1778 | 0.0300 |
+| 866,304 | 0.1244 | 0.1522 |
+| 962,560 | 0.1667 | 0.1600 |
+
+S8 per seed:
+
+| seed | 96,256 | 192,512 | 288,768 | 385,024 | 481,280 | 577,536 | 673,792 | 770,048 | 866,304 | 962,560 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 0 | 0.0667 | 0.0867 | 0.0067 | 0.0300 | 0.1233 | 0.1500 | 0.2000 | 0.0767 | 0.2600 | 0.1900 |
+| 1 | 0.0067 | 0.0000 | 0.0067 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.1133 | 0.1533 |
+| 2 | 0.0000 | 0.0000 | 0.0333 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0133 | 0.0833 | 0.1367 |
+
+S9, S10 and S11 next to S3, S4 and S5: the first six data columns on the paired seeds 0-2 (the
+comparison with the baseline), the last three on seeds 0-3 (the decline check).
+
+| step | S3 | S9 (0-2) | S4 | S10 (0-2) | S5 | S11 (0-2) | S9 (0-3) | S10 (0-3) | S11 (0-3) |
+|---|---|---|---|---|---|---|---|---|---|
+| 96,256 | 0.1933 | 0.4456 | 0.2933 | 0.5211 | 0.2578 | 0.5711 | 0.4892 | 0.4733 | 0.5425 |
+| 192,512 | 0.0889 | 0.5456 | 0.1967 | 0.4889 | 0.1511 | 0.4278 | 0.5367 | 0.5175 | 0.4567 |
+| 288,768 | 0.0189 | 0.5367 | 0.0900 | 0.5044 | 0.0444 | 0.5500 | 0.5150 | 0.5000 | 0.5508 |
+| 385,024 | 0.0411 | 0.5467 | 0.0422 | 0.2844 | 0.1211 | 0.4744 | 0.5167 | 0.3017 | 0.4800 |
+| 481,280 | 0.0233 | 0.4844 | 0.0189 | 0.3189 | 0.1011 | 0.5033 | 0.4650 | 0.3725 | 0.5450 |
+| 577,536 | 0.0311 | 0.4556 | 0.0200 | 0.3867 | 0.0344 | 0.5789 | 0.4267 | 0.4025 | 0.5842 |
+| 673,792 | 0.0822 | 0.4256 | 0.0111 | 0.4278 | 0.0111 | 0.5556 | 0.4450 | 0.4550 | 0.5542 |
+| 770,048 | 0.0200 | 0.4011 | 0.0256 | 0.4744 | 0.0078 | 0.5844 | 0.4267 | 0.4458 | 0.5958 |
+| 866,304 | 0.0211 | 0.4244 | 0.0133 | 0.5544 | 0.0400 | 0.4778 | 0.4458 | 0.5308 | 0.4658 |
+| 962,560 | 0.0178 | 0.5056 | 0.0189 | 0.4111 | 0.0444 | 0.5367 | 0.5400 | 0.3725 | 0.5467 |
+
+S9, S10 and S11 per seed:
+
+| arm | seed | 96,256 | 192,512 | 288,768 | 385,024 | 481,280 | 577,536 | 673,792 | 770,048 | 866,304 | 962,560 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| S9 | 0 | 0.4467 | 0.5833 | 0.5833 | 0.4967 | 0.4900 | 0.5100 | 0.4100 | 0.3733 | 0.2833 | 0.3800 |
+| S9 | 1 | 0.5933 | 0.5233 | 0.5100 | 0.4967 | 0.4633 | 0.4667 | 0.4733 | 0.5000 | 0.3500 | 0.5033 |
+| S9 | 2 | 0.2967 | 0.5300 | 0.5167 | 0.6467 | 0.5000 | 0.3900 | 0.3933 | 0.3300 | 0.6400 | 0.6333 |
+| S9 | 3 | 0.6200 | 0.5100 | 0.4500 | 0.4267 | 0.4067 | 0.3400 | 0.5033 | 0.5033 | 0.5100 | 0.6433 |
+| S10 | 0 | 0.4667 | 0.4067 | 0.5100 | 0.2267 | 0.2267 | 0.5533 | 0.4567 | 0.4933 | 0.6500 | 0.6133 |
+| S10 | 1 | 0.5767 | 0.5833 | 0.5633 | 0.1367 | 0.2933 | 0.2567 | 0.4533 | 0.5733 | 0.6100 | 0.3867 |
+| S10 | 2 | 0.5200 | 0.4767 | 0.4400 | 0.4900 | 0.4367 | 0.3500 | 0.3733 | 0.3567 | 0.4033 | 0.2333 |
+| S10 | 3 | 0.3300 | 0.6033 | 0.4867 | 0.3533 | 0.5333 | 0.4500 | 0.5367 | 0.3600 | 0.4600 | 0.2567 |
+| S11 | 0 | 0.5533 | 0.5500 | 0.6200 | 0.6367 | 0.6267 | 0.6133 | 0.4967 | 0.5033 | 0.3567 | 0.5033 |
+| S11 | 1 | 0.4700 | 0.4933 | 0.6500 | 0.4300 | 0.5467 | 0.5133 | 0.6300 | 0.5933 | 0.4700 | 0.5067 |
+| S11 | 2 | 0.6900 | 0.2400 | 0.3800 | 0.3567 | 0.3367 | 0.6100 | 0.5400 | 0.6567 | 0.6067 | 0.6000 |
+| S11 | 3 | 0.4567 | 0.5433 | 0.5533 | 0.4967 | 0.6700 | 0.6000 | 0.5500 | 0.6300 | 0.4300 | 0.5767 |
+
+Against `bot:random` every seed of S8, S9, S10 and S11 wins every game of the final evaluation
+(`win_rate` 1.0, see "Final tables").
+
+### PPO metrics
+
+Per experiment and window: the mean over seeds of the mean over the window's rows of `ppo.csv`,
+with the windows of part 4 (first = steps 1-51,200, middle = 455,681-506,880, last =
+911,361-962,560). S8 has 2,048 steps per row, so 25 rows per window. `approx_kl` is the mean KL of
+the last pass of each update (part 4). In S9-S11 (and S3-S5) the first window is the critic
+warmup: the policy is frozen (`approx_kl` and `clip_fraction` 0), the value net makes 10 passes.
+S3-S5 have no `epochs_run` column (`-`; they ran 10 passes). `mean_reward` is `win_loss` for S7
+and S8 and `margin` for S3-S5 and S9-S11.
+
+| experiment | window | rows | `mean_reward` | `approx_kl` | `clip_fraction` | `entropy` | `explained_variance` | `epochs_run` |
+|---|---|---|---|---|---|---|---|---|
+| S7 | first | 50 | -0.6639 | 0.0287 | 0.1262 | 0.4709 | 0.7186 | 3.8067 |
+| S7 | middle | 50 | -0.3709 | 0.0241 | 0.0590 | 0.1586 | 0.7610 | 2.8400 |
+| S7 | last | 50 | -0.4402 | 0.0272 | 0.0519 | 0.1348 | 0.7999 | 2.6867 |
+| S8 | first | 25 | -0.7281 | 0.0252 | 0.1513 | 0.5368 | 0.6329 | 5.6000 |
+| S8 | middle | 25 | -0.5878 | 0.0277 | 0.0598 | 0.1542 | 0.8688 | 3.7600 |
+| S8 | last | 25 | -0.5113 | 0.0291 | 0.0604 | 0.1423 | 0.8171 | 3.4933 |
+| S3 | first | 50 | -0.0737 | 0.0000 | 0.0000 | 0.1628 | 0.4792 | - |
+| S3 | middle | 50 | -0.5219 | 0.1025 | 0.1700 | 0.2049 | 0.7456 | - |
+| S3 | last | 50 | -0.4852 | 0.1252 | 0.1525 | 0.1619 | 0.7232 | - |
+| S4 | first | 50 | -0.3727 | 0.0000 | 0.0000 | 0.4427 | 0.4928 | - |
+| S4 | middle | 50 | -0.5056 | 0.1189 | 0.1710 | 0.2035 | 0.7179 | - |
+| S4 | last | 50 | -0.5122 | 0.1099 | 0.1607 | 0.1832 | 0.7317 | - |
+| S5 | first | 50 | -0.0757 | 0.0000 | 0.0000 | 0.1625 | 0.4591 | - |
+| S5 | middle | 50 | -0.4313 | 0.1090 | 0.1712 | 0.2252 | 0.6863 | - |
+| S5 | last | 50 | -0.4721 | 0.1039 | 0.1544 | 0.1795 | 0.7083 | - |
+| S9 | first | 50 | -0.0759 | 0.0000 | 0.0000 | 0.1660 | 0.4440 | 10.0000 |
+| S9 | middle | 50 | -0.0453 | 0.0218 | 0.0457 | 0.1036 | 0.7135 | 3.2050 |
+| S9 | last | 50 | -0.0746 | 0.0236 | 0.0453 | 0.0976 | 0.7377 | 3.4050 |
+| S10 | first | 50 | -0.3737 | 0.0000 | 0.0000 | 0.4454 | 0.4599 | 10.0000 |
+| S10 | middle | 50 | -0.1145 | 0.0238 | 0.0630 | 0.1627 | 0.7418 | 3.6100 |
+| S10 | last | 50 | -0.1190 | 0.0241 | 0.0513 | 0.1189 | 0.7595 | 3.1500 |
+| S11 | first | 50 | -0.0713 | 0.0000 | 0.0000 | 0.1660 | 0.4336 | 10.0000 |
+| S11 | middle | 50 | -0.0405 | 0.0244 | 0.0436 | 0.1000 | 0.7164 | 2.7500 |
+| S11 | last | 50 | -0.0292 | 0.0218 | 0.0450 | 0.1099 | 0.7755 | 3.3200 |
+
+S8 `mean_reward` per tenth of its 470 updates (47 rows each), per seed (S7's is in part 4):
+
+| seed | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 0 | -0.603 | -0.604 | -0.547 | -0.727 | -0.560 | -0.302 | -0.476 | -0.312 | -0.210 | -0.419 |
+| 1 | -0.754 | -0.719 | -0.632 | -0.678 | -0.747 | -0.635 | -0.764 | -0.756 | -0.558 | -0.451 |
+| 2 | -0.761 | -0.778 | -0.601 | -0.739 | -0.734 | -0.826 | -0.681 | -0.665 | -0.553 | -0.447 |
+
+S8 played 18.23, 16.29 and 15.53 games per update (seeds 0, 1, 2; about 112-132 moves per game);
+S7 8.51-8.82 games per update (about 116-120 moves).
+
+### Decision rule applied: S8
+
+"Decision rule (written before the run)" of "Screening 4: S8" in `experiments/README.md`. S8
+counts as better than S7 when (a), (b) and (c) all hold.
+
+- **(a) Score.** S8 0.1464 against S7 0.1714 (unrounded 0.14638888888888887 against
+  0.1713888888888889). S8 is lower: **(a) fails.**
+- **(b) Curve.** S8 >= S7 at 2 of the 10 checkpoints (577,536: 0.0500 against 0.0389; 866,304:
+  0.1522 against 0.1244); 6 are needed: **(b) fails.**
+- **(c) Seeds.** Largest seed score 0.1642 (seed 0) of the sum 0.4392: 37.4%, at most 2/3 is
+  allowed: **(c) holds.**
+- **Result.** S8 is not better than S7.
+
+Gradient steps over the budget, per seed (the sum over the rows of `ppo.csv` of `epochs_run` x
+16; S1 has no `epochs_run` column and ran 10 passes per update). For S7 and S8 the sum is an upper
+bound, since the pass in which the stop comes is cut short.
+
+| arm | updates | seed 0 | seed 1 | seed 2 | share of S1 |
+|---|---|---|---|---|---|
+| S1 | 940 | 150,400 | 150,400 | 150,400 | 100% |
+| S6 | 235 | 37,600 | 37,600 | 37,600 | 25% |
+| S7 | 940 | 42,176 | 43,264 | 43,424 | 28.0-28.9% |
+| S8 | 470 | 29,072 | 30,032 | 26,368 | 17.5-20.0% |
+
+S8 ran 3.87, 3.99 and 3.51 passes per update on average (gradient steps / 16 / 470), more than
+S7's 2.80-2.89, but on half as many updates, so it made about two thirds of S7's gradient steps.
+
+### Decision rule applied: S9-S11
+
+"Decision rule (written before the run)" of "Screening 5: S9, S10, S11" in
+`experiments/README.md`.
+
+- **Decline** (preset curve over seeds 0-3, last checkpoint not below the first):
+  - S9: 0.4892 at 96,256, 0.5400 at 962,560: **holds.** BC start 0.4763 (B0 per seed 0.4517,
+    0.5408, 0.4325, 0.4800).
+  - S10: 0.4733 at 96,256, 0.3725 at 962,560: **fails.** BC start 0.4352 (B1 per seed 0.3967,
+    0.4725, 0.4525, 0.4192).
+  - S11: 0.5425 at 96,256, 0.5467 at 962,560: **holds.** BC start 0.4587 (B2 per seed 0.4317,
+    0.5133, 0.4267, 0.4633).
+- **Against its baseline** (seeds 0-2): S9 0.4858 against S3 0.0239, at or above S3 at 10 of 10
+  checkpoints; S10 0.4631 against S4 0.0314, 10 of 10; S11 0.5372 against S5 0.0517, 10 of 10.
+- **Score on seeds 0-2 and 0-3:** S9 0.4858 and 0.5219; S10 0.4631 and 0.4206; S11 0.5372 and
+  0.5585.
+- **Largest seed share** (half is allowed): S9 30.2%, S10 41.8%, S11 27.9%.
+- **Best arm.** Of the arms that pass the decline check and the seed share (S9, S11), the highest
+  score over seeds 0-3 is S11's (0.5585 against 0.5219). **Best arm: S11.** S11 over S9 is +0.0367
+  with a standard error of 0.0405, so the order of the two is not clear.
+- **Gradient steps** per seed (the sum of `epochs_run` x 16 over `ppo.csv`; this includes 8,000
+  value-only steps of the critic warmup, 50 updates x 10 passes x 16, in every seed):
+
+  | arm | seed 0 | seed 1 | seed 2 | seed 3 |
+  |---|---|---|---|---|
+  | S3, S4, S5 | 150,400 | 150,400 | 150,400 | - |
+  | S9 | 50,032 | 52,960 | 49,584 | 51,440 |
+  | S10 | 51,216 | 54,752 | 56,624 | 54,928 |
+  | S11 | 47,664 | 53,856 | 51,568 | 45,648 |
+
+  S9-S11 make about a third of S3-S5's gradient steps, so the gain over S3-S5 belongs to the early
+  stop and the fewer steps together; these runs do not separate them.
+- **S7 for orientation only:** 0.1714. S9-S11 differ from S7 in the start, the reward and the
+  opponents.
+
+### Sense check after S8
+
+Written on 2026-12-07 for #332, after the fact: after S9-S11 and after L1 (part 6), not before
+the next run as "Sense check after a screening" in `experiments/README.md` asks. When S8 ran,
+only the README "**Result**" line was written.
+
+S8 makes sense as a slower learner than S7, not as a worse one. Its preset curve stays near the
+floor for the first eight checkpoints (0.0100-0.0667) and rises only at the end (0.1522 at
+866,304, 0.1600 at 962,560, close to S7's 0.1667). Per seed, the early part of the curve is seed
+0 alone: seeds 1 and 2 are at 0.0000-0.0333 up to 770,048 and then rise to 0.1533 and 0.1367.
+The training reward shows the same late rise on the objective S8 trains on: seeds 1 and 2 have
+`mean_reward` -0.60 to -0.83 in the first eight tenths and -0.45 in the last tenth; seed 0 rises
+earlier (-0.60 to -0.21 in the ninth tenth). The PPO metrics fit the change: the stop still binds
+(logged KL of the last pass 0.025-0.029, as S7's 0.024-0.029), S8 runs more passes per update than
+S7 (5.60 / 3.76 / 3.49 against 3.81 / 2.84 / 2.69 by window) but on half as many updates, so it
+makes about two thirds of S7's gradient steps (26,368-30,032 against 42,176-43,424). Entropy falls
+as in S7 (0.5368 to 0.1423 against 0.4709 to 0.1348); `explained_variance` is higher in the
+middle (0.8688 against 0.7610), which fits a value target averaged over more games per update
+(15.5-18.2 against 8.5-8.8).
+
+Things to say plainly:
+
+- **Rule (b) compares at equal environment steps.** An arm that makes fewer gradient steps per
+  environment step is behind at every checkpoint by construction; S8's 2 of 10 says that it is
+  slower per sample, not that it ends lower. Whether S8 would pass S7 with more steps was not
+  tested.
+- **The score is a point on a rising curve.** All three seeds rise over the last two
+  checkpoints, so S8's 0.1464 is not a level the policy has reached.
+- **Seed spread.** S8's three seeds end close together (0.1275-0.1642, largest share 37%), where
+  S7's are 0.0133, 0.1033 and 0.3975 (77%). S8 was meant to make S7 steadier; at the end it is,
+  but the evidence is the final evaluation only, since its curve is near zero before.
+
+Nothing here is implausible in the sense of the README: no seed collapses and no metric drifts.
+
+### Sense check after S9-S11
+
+Written on 2026-12-07 for #332, after the fact: after L1 (part 6), not before the next run as
+"Sense check after a screening" in `experiments/README.md` asks. When S9-S11 ran, only the README
+"**Result**" line was written.
+
+The early stop removes the decline of S3-S5, but PPO adds little to the BC start in this budget.
+S3-S5 fell from 0.19-0.29 at the first checkpoint to 0.02-0.04; S9 and S11 stay at 0.42-0.60
+at every checkpoint (seeds 0-3), so the BC level is kept; S10 moves between 0.30 and 0.53 (see
+below). Their training reward shows the same: in
+S3 and S5 `mean_reward` falls from about -0.07 in the warmup window to -0.49 and -0.47 in the
+last window; in S9 and S11 it stays between -0.08 and -0.03 in all three windows. The logged KL
+of the last pass is 0.022-0.024 against S3-S5's 0.10-0.13, and `clip_fraction` 0.044-0.063
+against 0.15-0.17, so the updates are much smaller. `explained_variance` rises from the warmup
+(0.43-0.46) to 0.74-0.78 at the end, as for S3-S5 (0.71-0.73). Entropy falls from 0.166 to about
+0.10-0.11 in S9 and S11. What PPO adds over the BC start is small: +0.0998 for S11, +0.0456 for
+S9, -0.0146 for S10 (the means over seeds 0-3; the start levels are measured on other deals with
+200 games per preset, the checkpoints with 50).
+
+Things to say plainly:
+
+- **S10 is a different case.** B1 (label smoothing 0.1) gives a flatter policy: S10's entropy in
+  the warmup window is 0.4454 against 0.1660 for S9 and S11, and its training reward there is
+  -0.3737 against -0.07 (training plays sampled actions, the evaluation greedy ones). PPO then
+  sharpens the policy (entropy 0.1189 in the last window). The seeds split: seed 0 ends at 0.7025
+  in the final evaluation, the highest seed of the screening, while seeds 2 and 3 end at 0.2592
+  and 0.2933, far below their BC start (0.4525 and 0.4192). S10's curve has a deep dip at 385,024
+  (0.3017; seed 1 0.1367) and comes back, then falls again at the end. So S10 fails the decline
+  check through two seeds, and its score has the largest spread (sd 0.2015). That the sharpening
+  of a smoothed policy goes either way per seed is a reading, not tested.
+- **Swings per seed.** As in S7, the per-seed curves move by 0.2-0.4 between checkpoints (S11
+  seed 2: 0.6900 at 96,256, 0.2400 at 192,512; S9 seed 2: 0.2967 at 96,256, 0.6467 at 385,024),
+  well above the noise of 150 games (about 0.04 at a win rate of 0.5). The decline check compares
+  two such points; S9 passes and S10 fails it by margins (+0.0508 and -0.1008) that are of the
+  same size as these swings.
+- **Fewer gradient steps.** S9-S11 make 45,648-56,624 gradient steps per seed against S3-S5's
+  150,400, so the end of the decline may come from the early stop or from less training; these
+  runs do not separate them (README result).
+- **S11 against S9.** +0.0367 with a standard error of 0.0405: no measurable difference. S11 was
+  chosen for L1 by the rule (and is the arm with the smallest spread); L1 later showed the same
+  level over a four times longer run (part 6).
+
+Nothing here is implausible in the sense of the README: no arm scores below its baseline and no
+metric drifts. S10's two falling seeds are the one place where a policy gets worse while
+training; they are named above and in the README result (S10 fails the decline check).
+
+### Snippet
+
+The snippet that computed the run data per seed, the sha256 values, the final tables, the scores,
+the rule numbers, the gradient steps, the learning curves and the PPO metrics of this part (run
+from the repo root):
+
+```python
+import csv, hashlib, json, statistics
+from pathlib import Path
+
+ROOT = Path("data/experiments")
+PRESETS = ("bot:topchip-draw20-pts6", "bot:spendmost-draw20-pts6", "bot:blackpurple-draw20-pts6")
+S3 = (0, 1, 2)
+S4 = (0, 1, 2, 3)
+BASE = {"S9": "S3", "S10": "S4", "S11": "S5"}
+BC = {"S9": "B0", "S10": "B1", "S11": "B2"}
+METRICS = ("mean_reward", "approx_kl", "clip_fraction", "entropy", "explained_variance", "epochs_run")
+WINDOWS = {"first": (0, 51_200), "middle": (455_680, 506_880), "last": (911_360, 962_560)}
+
+
+def rows(exp, seed, name):
+    with open(ROOT / exp / f"seed{seed}" / name, newline="") as f:
+        return list(csv.DictReader(f))
+
+
+def greedy(exp, seed, name, opponents=PRESETS):
+    return [r for r in rows(exp, seed, name) if r["mode"] == "greedy" and r["opponent"] in opponents]
+
+
+def seed_score(exp, seed):
+    """Mean greedy win rate of the 3 preset rows of final_eval.csv (BC runs: their final_eval.csv)."""
+    rs = greedy(exp, seed, "final_eval.csv")
+    assert len(rs) == 3
+    return sum(float(r["win_rate"]) for r in rs) / 3
+
+
+def seed_curve(exp, seed):
+    by_step = {}
+    for r in greedy(exp, seed, "eval.csv"):
+        by_step.setdefault(int(r["step"]), []).append(float(r["win_rate"]))
+    assert len(by_step) == 10 and all(len(v) == 3 for v in by_step.values())
+    return {s: sum(v) / 3 for s, v in sorted(by_step.items())}
+
+
+def mean(xs):
+    return sum(xs) / len(xs)
+
+
+def curve(exp, seeds):
+    cs = [seed_curve(exp, k) for k in seeds]
+    return {s: mean([c[s] for c in cs]) for s in cs[0]}
+
+
+def grad_steps(exp, seed):
+    cfg = json.load(open(ROOT / exp / f"seed{seed}" / "config.json"))["config"]
+    per_pass = cfg["n_steps"] // cfg["batch_size"]
+    rs = rows(exp, seed, "ppo.csv")
+    assert int(rs[-1]["steps"]) == 962_560
+    return sum(int(r["epochs_run"]) for r in rs) * per_pass, per_pass, len(rs)
+
+
+def window_means(exp, seeds):
+    out = {}
+    for w, (lo, hi) in WINDOWS.items():
+        vals = {}
+        for k in seeds:
+            part = [r for r in rows(exp, k, "ppo.csv") if lo < int(r["steps"]) <= hi]
+            for m in METRICS:
+                if m in part[0]:
+                    vals.setdefault(m, []).append(mean([float(r[m]) for r in part]))
+            vals.setdefault("rows", []).append(len(part))
+        out[w] = {m: mean(v) for m, v in vals.items()}
+    return out
+
+
+def f4(x):
+    return f"{x:.4f}"
+
+
+print("## run data per seed")
+for exp, seeds in (("S8", S3), ("S9", S4), ("S10", S4), ("S11", S4)):
+    for k in seeds:
+        d = json.load(open(ROOT / exp / f"seed{k}" / "done.json"))
+        c = json.load(open(ROOT / exp / f"seed{k}" / "config.json"))
+        sha = hashlib.sha256((ROOT / exp / f"seed{k}" / "final_eval.csv").read_bytes()).hexdigest()
+        print(f"| {exp} | {k} | {d['steps']:,} | {d['train_seconds']} | `{c['git_commit'][:7]}` | {sha} |")
+
+print("## final tables (greedy rows)")
+for exp, seeds in (("S8", S3), ("S9", S4), ("S10", S4), ("S11", S4)):
+    print("#", exp)
+    for k in seeds:
+        for r in rows(exp, k, "final_eval.csv"):
+            if r["mode"] == "greedy":
+                print(f"| {k} | " + " | ".join(r.values()) + " |")
+
+print("## S8 rule")
+sc = {e: {k: seed_score(e, k) for k in S3} for e in ("S7", "S8")}
+for e in ("S7", "S8"):
+    print(e, "score", mean(list(sc[e].values())), "per seed", [f4(v) for v in sc[e].values()])
+print("(a) S8 > S7:", mean(list(sc["S8"].values())) > mean(list(sc["S7"].values())))
+c7, c8 = curve("S7", S3), curve("S8", S3)
+at_or_above = [s for s in c8 if c8[s] >= c7[s]]
+print("(b) checkpoints S8 >= S7:", len(at_or_above), at_or_above, "holds:", len(at_or_above) >= 6)
+share8 = max(sc["S8"].values()) / sum(sc["S8"].values())
+print("(c) largest seed share S8:", share8, "holds:", share8 <= 2 / 3)
+print("| step | S7 | S8 |")
+for s in c7:
+    print(f"| {s:,} | {f4(c7[s])} | {f4(c8[s])} |")
+print("S8 per seed curve")
+for k in S3:
+    print(k, [f4(v) for v in seed_curve("S8", k).values()])
+print("gradient steps (S1: 940 x 160 = 150,400, no epochs_run column)")
+for e in ("S6", "S7", "S8"):
+    print(e, [grad_steps(e, k) for k in S3])
+
+print("## S9-S11 rule")
+base_sc = {b: mean([seed_score(b, k) for k in S3]) for b in BASE.values()}
+best = None
+for arm in ("S9", "S10", "S11"):
+    b, bc = BASE[arm], BC[arm]
+    per = {k: seed_score(arm, k) for k in S4}
+    bc_per = {k: seed_score(bc, k) for k in S4}
+    c_all = curve(arm, S4)
+    steps = sorted(c_all)
+    first, last = c_all[steps[0]], c_all[steps[-1]]
+    decline_ok = last >= first
+    c3, cb = curve(arm, S3), curve(b, S3)
+    above = sum(c3[s] >= cb[s] for s in steps)
+    s03, s02 = mean(list(per.values())), mean([per[k] for k in S3])
+    share = max(per.values()) / sum(per.values())
+    print(f"{arm}: score 0-3 {s03} | 0-2 {s02} | baseline {b} 0-2 {base_sc[b]} | checkpoints >= {b}: {above}/10")
+    print(f"  per seed {[f4(v) for v in per.values()]} sd {statistics.stdev(per.values()):.4f} largest share {share:.4f}")
+    print(f"  {bc} start per seed {[f4(v) for v in bc_per.values()]} mean {mean(list(bc_per.values())):.4f} gain {s03 - mean(list(bc_per.values())):+.4f}")
+    print(f"  decline: first {f4(first)} last {f4(last)} holds: {decline_ok}")
+    print(f"  per seed first/last checkpoint:", [(f4(seed_curve(arm, k)[steps[0]]), f4(seed_curve(arm, k)[steps[-1]])) for k in S4])
+    print(f"  gradient steps per seed:", [grad_steps(arm, k)[0] for k in S4])
+    if decline_ok and share <= 0.5 and (best is None or s03 > best[1]):
+        best = (arm, s03)
+print("best arm:", best)
+print("S3-S5 gradient steps per seed (no epochs_run column: 940 x 160 = 150,400):", [len(rows(b, 0, "ppo.csv")) for b in BASE.values()])
+d = [seed_score("S11", k) - seed_score("S9", k) for k in S4]
+print("S11 - S9 paired:", [f4(x) for x in d], "mean", mean(d), "SE", statistics.stdev(d) / len(d) ** 0.5)
+print("S7 (orientation):", mean(list(sc["S7"].values())))
+
+print("## curves S9-S11 (seeds 0-3) and against baselines (seeds 0-2)")
+print("| step | S3 | S9 (0-2) | S4 | S10 (0-2) | S5 | S11 (0-2) | S9 | S10 | S11 |")
+cs = {(e, n): curve(e, S3 if n == 3 else S4) for e in ("S3", "S4", "S5", "S9", "S10", "S11") for n in (3, 4) if not (e in BASE.values() and n == 4)}
+for s in sorted(cs[("S3", 3)]):
+    cells = [cs[(e, 3)][s] for e in ("S3", "S9", "S4", "S10", "S5", "S11")] + [cs[(e, 4)][s] for e in ("S9", "S10", "S11")]
+    print(f"| {s:,} | " + " | ".join(f4(x) for x in cells) + " |")
+for arm in ("S9", "S10", "S11"):
+    for k in S4:
+        print(arm, k, [f4(v) for v in seed_curve(arm, k).values()])
+
+print("## PPO metrics (first / middle / last window)")
+for exp, seeds in (("S7", S3), ("S8", S3), ("S3", S3), ("S4", S3), ("S5", S3), ("S9", S4), ("S10", S4), ("S11", S4)):
+    for w, vals in window_means(exp, seeds).items():
+        cells = [f4(vals[m]) if m in vals else "-" for m in METRICS]
+        print(f"| {exp} | {w} | {vals['rows']:.0f} | " + " | ".join(cells) + " |")
+
+print("## extras")
+for arm in ("S9", "S10", "S11"):
+    warm = [sum(int(r["epochs_run"]) * 16 for r in rows(arm, k, "ppo.csv") if int(r["steps"]) <= 51_200) for k in S4]
+    print(arm, "critic warmup gradient steps (steps <= 51,200, policy frozen):", warm)
+for exp in ("S7", "S8"):
+    for k in S3:
+        rs = rows(exp, k, "ppo.csv")
+        n = len(rs) // 10
+        tenths = [mean([float(r["mean_reward"]) for r in rs[i * n:(i + 1) * n]]) for i in range(10)]
+        g = mean([float(r["games"]) for r in rs])
+        print(exp, k, "mean_reward per tenth", [f"{x:.3f}" for x in tenths], f"games per update {g:.2f}",
+              f"moves per game {int(rs[0]['steps']) / g:.0f}")
+```
 
 ## Part 6: Long run L1
 
