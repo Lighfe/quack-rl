@@ -201,6 +201,46 @@ def test_ppo_valid_update_settings(n_steps, batch_size, target_kl):
     assert (cfg.n_steps, cfg.batch_size, cfg.target_kl) == (n_steps, batch_size, target_kl)
 
 
+# --- reward and gamma -------------------------------------------------------
+
+
+@pytest.mark.parametrize("name", ["win_loss", "margin", "margin_tanh", "win_margin"])
+def test_reward_names_are_accepted(name):
+    assert p0(reward=name).reward == name
+
+
+@pytest.mark.parametrize("name", ["tanh", "win", "margin-tanh", ""])
+def test_unknown_reward_name_raises(name):
+    with pytest.raises(ValidationError):
+        p0(reward=name)
+
+
+def test_gamma_default():
+    assert p0().gamma == 0.99
+
+
+@pytest.mark.parametrize("gamma", [0.0, -0.5, 1.01])
+def test_gamma_outside_zero_one_raises(gamma):
+    with pytest.raises(ValidationError, match="gamma"):
+        p0(gamma=gamma)
+
+
+@pytest.mark.parametrize("gamma", [1.0, 0.5, 0.999])
+def test_gamma_inside_zero_one_is_accepted(gamma):
+    assert p0(gamma=gamma).gamma == gamma
+
+
+def test_config_without_gamma_loads_with_default(tmp_path: Path):
+    data = p0().model_dump(mode="json")
+    del data["gamma"]
+    path = tmp_path / "old.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    old = load_config(path)
+    assert old.gamma == 0.99
+    assert config_diff(old, p0(gamma=0.99)) == []
+    assert config_diff(old, p0(gamma=1.0)) == ["gamma"]
+
+
 # --- config_diff ------------------------------------------------------------
 
 

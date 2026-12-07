@@ -52,7 +52,7 @@ class ExperimentConfig(BaseModel):
     seeds: list[int] = [0, 1, 2]
     steps: int | None = None
     opponents: list[OpponentShare] = []
-    reward: Literal["win_loss", "margin"] = "win_loss"
+    reward: Literal["win_loss", "margin", "margin_tanh", "win_margin"] = "win_loss"
     hidden: int = 256
     checkpoint_every: int | None = None
     live_eval_games: int = 50
@@ -74,6 +74,9 @@ class ExperimentConfig(BaseModel):
     target_kl: float | None = None
     """MaskablePPO `target_kl`: None (no early stop) or > 0. A ppo config must write the key, also
     as `null`."""
+    gamma: float = 0.99
+    """MaskablePPO discount factor `gamma`, in (0, 1]. A config without the key keeps 0.99 (the
+    value of every run before the field), so old configs and run folders give the same run."""
     save_games: bool = False
     bc: BCSettings | None = None
 
@@ -83,6 +86,8 @@ class ExperimentConfig(BaseModel):
             raise ValueError("seeds must not be empty")
         if len(set(self.seeds)) != len(self.seeds):
             raise ValueError(f"seeds has duplicates: {self.seeds}")
+        if not 0 < self.gamma <= 1:
+            raise ValueError(f"gamma must be in (0, 1], not {self.gamma}")
         if self.kind == "ppo":
             if self.steps is None:
                 raise ValueError("a ppo experiment needs steps")

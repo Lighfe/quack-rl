@@ -138,6 +138,47 @@ def test_run_uses_the_config_update_settings(tmp_path):
     assert [r["steps"] for r in rows(out)] == ["128", "256"]
 
 
+@pytest.mark.slow
+def test_run_uses_the_config_gamma(tmp_path):
+    pytest.importorskip("sb3_contrib")
+    import sb3_contrib
+
+    built = []
+    original = sb3_contrib.MaskablePPO.__init__
+
+    def spy(self, *args, **kwargs):
+        original(self, *args, **kwargs)
+        built.append(self)
+
+    config = p0(n_steps=128, batch_size=32, steps=128, checkpoint_every=None, hidden=32, gamma=1.0)
+    out = tmp_path / "run"
+    try:
+        sb3_contrib.MaskablePPO.__init__ = spy
+        run_ppo_seed(config, 0, out)
+    finally:
+        sb3_contrib.MaskablePPO.__init__ = original
+    (model,) = built
+    assert model.gamma == 1.0
+    assert json.loads((out / "config.json").read_text())["config"]["gamma"] == 1.0
+
+
+@pytest.mark.slow
+def test_resume_with_another_gamma_raises(tmp_path):
+    pytest.importorskip("sb3_contrib")
+    config = p0(n_steps=128, batch_size=32, steps=128, checkpoint_every=None, hidden=32)
+    out = tmp_path / "run"
+    run_ppo_seed(config, 0, out)
+    with pytest.raises(ResumeError, match="gamma"):
+        run_ppo_seed(config.model_copy(update={"gamma": 1.0}), 0, out, resume=True)
+    # a stored config.json without gamma (every run before the field) still resumes at 0.99
+    stored = json.loads((out / "config.json").read_text())
+    del stored["config"]["gamma"]
+    (out / "config.json").write_text(json.dumps(stored, indent=2) + "\n")
+    run_ppo_seed(config, 0, out, resume=True)
+    with pytest.raises(ResumeError, match="gamma"):
+        run_ppo_seed(config.model_copy(update={"gamma": 0.9}), 0, out, resume=True)
+
+
 def test_fresh_run_on_existing_config_raises_and_changes_nothing(tmp_path):
     (tmp_path / "config.json").write_text("{}")
     before = sorted(p.name for p in tmp_path.iterdir())

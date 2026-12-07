@@ -274,7 +274,7 @@ def run_ppo_seed(
     The opponents are an `OpponentMix` of the config's specs, each repeated `weight` times; the
     reward is `REWARDS[config.reward]`; the network is `policy_kwargs(config.hidden)`. The step
     budget is `steps_override` or `config.steps`; the run ends at the first rollout end at or past
-    it. MaskablePPO gets the config's `n_steps`, `batch_size` and `target_kl` (one env, so a
+    it. MaskablePPO gets the config's `n_steps`, `batch_size`, `target_kl` and `gamma` (one env, so a
     rollout is `n_steps` moves). `checkpoint_every=None` means only the final checkpoint.
 
     `resume=False` raises FileExistsError when `out` already has a `config.json`. `resume=True`
@@ -354,6 +354,7 @@ def run_ppo_seed(
             n_steps=config.n_steps,
             batch_size=config.batch_size,
             target_kl=config.target_kl,
+            gamma=config.gamma,
             seed=seed,
             device="cpu",
             policy_kwargs=policy_kwargs(config.hidden),
